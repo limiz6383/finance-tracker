@@ -3,7 +3,8 @@
 Spending = negative amounts excluding Transfer. A refund (positive amount in a
 spending category) reduces that category's spend rather than counting as income.
 Income = positive amounts in Income / Interest / Tax refund, plus uncategorized
-positive amounts on non-credit accounts.
+positive amounts on non-credit accounts. Brokerage and retirement accounts are
+left out: buys and sells there are investing, not spending.
 """
 from __future__ import annotations
 
@@ -21,7 +22,8 @@ def _rows(conn: sqlite3.Connection, start: str | None = None, end: str | None = 
     sql = """SELECT t.date, t.amount_cents, t.merchant, t.description,
                     COALESCE(t.category, 'Uncategorized') AS category, a.kind
              FROM transactions t JOIN accounts a ON a.id = t.account_id
-             WHERE COALESCE(t.category, '') != ?"""
+             WHERE COALESCE(t.category, '') != ?
+               AND a.kind NOT IN ('brokerage', 'retirement')"""
     args: list = [TRANSFER]
     if start:
         sql += " AND t.date >= ?"

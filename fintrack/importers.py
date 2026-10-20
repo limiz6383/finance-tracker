@@ -32,6 +32,8 @@ DATE_FORMATS = ("%Y-%m-%d", "%m/%d/%Y", "%m/%d/%y", "%Y/%m/%d", "%d-%b-%Y", "%b 
 
 def parse_date(text: str) -> str:
     text = text.strip()
+    if re.match(r"\d{4}-\d{2}-\d{2}T", text):
+        text = text[:10]
     for fmt in DATE_FORMATS:
         try:
             return datetime.strptime(text, fmt).strftime("%Y-%m-%d")
@@ -78,7 +80,21 @@ def detect_csv_format(header: List[str]) -> str:
         return "debit-credit"
     if {"date", "action", "symbol", "amount"} <= h:
         return "schwab-brokerage"
+    if {"rundate", "action", "symbol"} <= h:
+        return "fidelity"
+    if {"datetime", "type", "note", "from", "to", "amounttotal"} <= h:
+        return "venmo"
+    if {"date", "description", "cardmember", "amount"} <= h:
+        return "amex"
+    if {"posteddate", "referencenumber", "payee", "amount"} <= h:
+        return "bofa-credit"
+    if {"date", "description", "amount", "runningbal"} <= h:
+        return "bofa-checking"
     return "generic"
+
+
+# Exports that list purchases as positive numbers; their signs get flipped on import.
+POSITIVE_PURCHASE_FORMATS = {"amex"}
 
 
 def parse_csv(text: str, fmt: str = "auto", invert: bool = False) -> Iterator[ParsedTx]:
@@ -96,9 +112,9 @@ def parse_csv(text: str, fmt: str = "auto", invert: bool = False) -> Iterator[Pa
         fmt = detect_csv_format(header)
     cols = {_norm(c): c for c in header}
 
-    date_col = _find(cols, "transactiondate", "postingdate", "date", "postdate", "posteddate")
+    date_col = _find(cols, "transactiondate", "postingdate", "date", "postdate", "posteddate", "rundate", "datetime")
     desc_col = _find(cols, "description", "payee", "name", "merchant", "memo", "details")
-    amt_col = _find(cols, "amount", "transactionamount", "amountusd")
+    amt_col = _find(cols, "amount", "transactionamount", "amountusd", "amounttotal")
     debit_col = _find(cols, "debit", "withdrawal", "withdrawals", "moneyout")
     credit_col = _find(cols, "credit", "deposit", "deposits", "moneyin")
     cat_col = _find(cols, "category")
@@ -106,6 +122,12 @@ def parse_csv(text: str, fmt: str = "auto", invert: bool = False) -> Iterator[Pa
         desc_col = cols["description"]
     if fmt == "schwab-brokerage":
         desc_col = cols["description"]
+    if fmt == "fidelity":
+        desc_col = cols["action"]  # "YOU BOUGHT ...", "DIVIDEND RECEIVED ..."; description is the security name
+    if fmt == "venmo":
+        desc_col = cols["note"]  # description is rebuilt from type/from/to/note below
+    if fmt in POSITIVE_PURCHASE_FORMATS:
+        invert = not invert
 
     if not date_col or not desc_col or not (amt_col or debit_col or credit_col):
         raise ValueError(f"can't find date/description/amount columns in header: {header}")
@@ -118,17 +140,39 @@ def parse_csv(text: str, fmt: str = "auto", invert: bool = False) -> Iterator[Pa
             date = parse_date(raw_date.split(" as of ")[0])
         except ValueError:
             continue  # footer / summary lines
+        if fmt == "venmo" and (row.get(cols.get("status", "")) or "Complete").strip() not in ("Complete", "Issued"):
+            continue  # pending, cancelled, failed
         if amt_col and (row.get(amt_col) or "").strip():
             cents = parse_cents(row[amt_col])
-        else:
+        elif (debit_col and (row.get(debit_col) or "").strip()) or (credit_col and (row.get(credit_col) or "").strip()):
             debit = parse_cents(row.get(debit_col) or "") if debit_col else 0
             credit = parse_cents(row.get(credit_col) or "") if credit_col else 0
             cents = abs(credit) - abs(debit)
+        else:
+            continue  # no amount: balance lines, headers repeated mid-file
         if invert:
             cents = -cents
-        desc = " ".join((row.get(desc_col) or "").split())
+        if fmt == "venmo":
+            desc = _venmo_description(row, cols, cents)
+        else:
+            desc = " ".join((row.get(desc_col) or "").split())
         bank_cat = (row.get(cat_col) or "").strip() or None if cat_col else None
         yield ParsedTx(date=date, amount_cents=cents, description=desc, bank_category=bank_cat)
+
+
+def _venmo_description(row: dict, cols: dict, cents: int) -> str:
+    """'Payment to Alex Kim: dinner' keeps who and what, which the bank side never has.
+
+    Deliberately avoids the word VENMO: that rule marks the bank/card side of a
+    Venmo payment as a Transfer, so the spend is counted once, here.
+    """
+    get = lambda k: " ".join((row.get(cols.get(k, "")) or "").split())
+    kind = get("type")
+    if kind.lower().endswith("transfer"):  # cash-out to your bank
+        return f"Balance transfer ({kind})"
+    other = get("from") if cents > 0 else get("to")
+    note = get("note")
+    return f"{kind} {'from' if cents > 0 else 'to'} {other}: {note}".strip(": ")
 
 
 # ---- OFX / QFX -----------------------------------------------------------

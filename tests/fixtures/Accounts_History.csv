@@ -1,0 +1,10 @@
+
+
+Run Date,Action,Symbol,Description,Type,Quantity,Price ($),Commission ($),Fees ($),Accrued Interest ($),Amount ($),Settlement Date
+10/01/2026, CONTRIBUTIONS ,,No Description,Cash,0,,,,,500.00,
+10/01/2026, YOU BOUGHT FID 500 INDEX (FXAIX) (Cash),FXAIX,FID 500 INDEX,Cash,2.5,200,,,,-500.00,10/02/2026
+10/15/2026, DIVIDEND RECEIVED FID 500 INDEX (FXAIX) (Cash),FXAIX,FID 500 INDEX,Cash,,,,,,3.10,
+
+
+"The data and information in this spreadsheet is provided to you solely for your use and is not for distribution."
+"Date downloaded 10/20/2026 1:00 am"

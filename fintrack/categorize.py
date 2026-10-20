@@ -16,6 +16,11 @@ INCOME = "Income"
 DEFAULT_RULES = [
     # Moves between your own accounts: excluded from income and spending.
     ("PAYMENT THANK YOU", TRANSFER, 10),
+    ("PAYMENT - THANK YOU", TRANSFER, 10),
+    ("ACH PMT", TRANSFER, 10),
+    ("BALANCE TRANSFER", TRANSFER, 10),
+    # Venmo payments show up on the bank/card that funded them; the Venmo export has the detail.
+    ("VENMO", TRANSFER, 15),
     ("AUTOPAY", TRANSFER, 10),
     ("AUTOMATIC PAYMENT", TRANSFER, 10),
     ("ONLINE TRANSFER", TRANSFER, 10),
@@ -97,6 +102,15 @@ BANK_CATEGORY_MAP = {
     "gifts & donations": "Gifts",
     "fees & adjustments": "Fees",
     "professional services": "Services",
+    # Amex extended export: "Restaurant-Restaurant", "Merchandise & Supplies-Groceries", ...
+    "restaurant": "Dining",
+    "bar & café": "Dining",
+    "airline": "Travel",
+    "lodging": "Travel",
+    "travel agencies": "Travel",
+    "fuel": "Gas",
+    "taxis & coach": "Rideshare",
+    "pharmacies": "Health",
 }
 
 _NOISE = re.compile(
@@ -141,9 +155,11 @@ def categorize(description: str, bank_category: Optional[str], rules: list) -> t
         if regex.search(d):
             return category, "rule"
     if bank_category:
-        mapped = BANK_CATEGORY_MAP.get(bank_category.strip().lower())
-        if mapped:
-            return mapped, "bank"
+        key = bank_category.strip().lower()
+        for candidate in (key, key.split("-")[-1], key.split("-")[0]):
+            mapped = BANK_CATEGORY_MAP.get(candidate.strip())
+            if mapped:
+                return mapped, "bank"
     return None, None
 
 

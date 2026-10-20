@@ -78,6 +78,70 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(cz.normalize_merchant("SQ *BLUE BOTTLE #123"), "BLUE BOTTLE")
 
 
+class MoreFormatsTests(unittest.TestCase):
+    def rows(self, name):
+        return parse_file(FIX / name)
+
+    def test_bofa_checking_skips_summary_and_balance_line(self):
+        fmt, rows = self.rows("stmt.csv")
+        self.assertEqual(fmt, "bofa-checking")
+        self.assertEqual([r.amount_cents for r in rows], [400000, -4500, -30000, -50000, -8000])
+
+    def test_amex_purchases_become_negative(self):
+        fmt, rows = self.rows("activity.csv")
+        self.assertEqual(fmt, "amex")
+        self.assertEqual([r.amount_cents for r in rows], [-5420, -1840, -3100, 30000, 1000])
+
+    def test_venmo(self):
+        fmt, rows = self.rows("VenmoStatement_October_2026.csv")
+        self.assertEqual(fmt, "venmo")
+        self.assertEqual([(r.date, r.amount_cents, r.description) for r in rows], [
+            ("2026-10-03", -4500, "Payment to Alex Kim: dinner"),
+            ("2026-10-09", 6000, "Payment from Sam Lee: concert tix"),
+            ("2026-10-10", -6000, "Balance transfer (Standard Transfer)"),
+        ])  # pending row dropped
+
+    def test_fidelity(self):
+        fmt, rows = self.rows("Accounts_History.csv")
+        self.assertEqual(fmt, "fidelity")
+        self.assertEqual([r.amount_cents for r in rows], [50000, -50000, 310])
+        self.assertTrue(rows[1].description.startswith("YOU BOUGHT"))
+
+    def test_categories_across_accounts(self):
+        conn = connect(":memory:")
+        import_file(conn, FIX / "stmt.csv", "bofa")
+        import_file(conn, FIX / "activity.csv", "amex", kind="credit")
+        import_file(conn, FIX / "VenmoStatement_October_2026.csv", "venmo")
+        import_file(conn, FIX / "Accounts_History.csv", "fidelity", kind="retirement")
+        cat = {d: c for d, c in conn.execute("SELECT description, category FROM transactions")}
+        self.assertEqual(cat["ONLINE PAYMENT - THANK YOU"], "Transfer")
+        self.assertEqual(cat["AMERICAN EXPRESS DES:ACH PMT ID:XXXXX99 INDN:JANE DOE CO ID:XXXXX CCD"], "Transfer")
+        self.assertEqual(cat["VENMO DES:PAYMENT ID:XXXXX45 INDN:JANE DOE CO ID:XXXXX WEB"], "Transfer")
+        self.assertEqual(cat["Balance transfer (Standard Transfer)"], "Transfer")
+        self.assertIsNone(cat["Payment to Alex Kim: dinner"])
+        self.assertEqual(cat["WHOLEFDS MKT 10234"], "Groceries")
+        self.assertEqual(cat["NOODLE BAR 0042"], "Dining")  # Amex "Restaurant-Restaurant"
+        oct_ = an.monthly_cashflow(conn)[-1]
+        # payroll + Venmo money received; Fidelity left out entirely
+        self.assertEqual(oct_["income"], 400000 + 6000)
+        # utilities 80 + groceries 54.20 + uber 18.40 + noodles 31 - refund 10 + Venmo dinner 45
+        self.assertEqual(oct_["spending"], 8000 + 5420 + 1840 + 3100 - 1000 + 4500)
+        conn.close()
+
+    def test_import_dir_routes_by_name_then_format(self):
+        from fintrack.inbox import import_dir, load_accounts
+        conn = connect(":memory:")
+        results = {name: (acct, r) for name, acct, r in
+                   import_dir(conn, FIX, load_accounts(Path(__file__).parent.parent / "accounts.example.json"))}
+        conn.close()
+        self.assertEqual(results["stmt.csv"][0], "bofa-checking")
+        self.assertEqual(results["activity.csv"][0], "amex")
+        self.assertEqual(results["VenmoStatement_October_2026.csv"][0], "venmo")
+        self.assertEqual(results["Accounts_History.csv"][0], "fidelity")
+        self.assertEqual(results["chase_credit.csv"][0], "chase-sapphire")  # by detected format
+        self.assertIsNone(results["chase_checking.csv"][0])                 # nobody claims it
+
+
 class AnalysisTests(unittest.TestCase):
     def setUp(self):
         self.conn = loaded()

@@ -7,6 +7,7 @@ import sys
 from . import analysis as an
 from . import categorize as cz
 from .db import DEFAULT_DB, connect
+from .inbox import DEFAULT_INBOX, import_dir, load_accounts
 from .ledger import import_file
 
 money = an.fmt_money
@@ -16,6 +17,20 @@ def cmd_import(conn, args):
     for path in args.files:
         r = import_file(conn, path, args.account, kind=args.kind, fmt=args.format, invert=args.invert)
         print(f"{path}: {r.added} added, {r.skipped} already present ({r.format}); {r.uncategorized} uncategorized")
+
+
+def cmd_import_dir(conn, args):
+    try:
+        accounts = load_accounts(args.accounts)
+    except FileNotFoundError as e:
+        print(e, file=sys.stderr)
+        return
+    for name, acct, r in import_dir(conn, args.dir, accounts):
+        if acct is None:
+            print(f"SKIPPED {name}: {r}")
+        else:
+            print(f"{name} -> {acct}: {r.added} added, {r.skipped} already present ({r.format}); "
+                  f"{r.uncategorized} uncategorized")
 
 
 def cmd_accounts(conn, args):
@@ -112,9 +127,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--account", required=True, help="a name you choose, e.g. 'chase-sapphire'")
     s.add_argument("--kind", default="checking", choices=["checking", "savings", "credit", "brokerage", "retirement"])
     s.add_argument("--format", default="auto",
-                   choices=["auto", "chase-credit", "chase-checking", "debit-credit", "schwab-brokerage", "generic", "ofx"])
+                   choices=["auto", "chase-credit", "chase-checking", "bofa-checking", "bofa-credit", "amex", "venmo",
+                            "fidelity", "debit-credit", "schwab-brokerage", "generic", "ofx"])
     s.add_argument("--invert", action="store_true", help="flip signs (cards that export purchases as positive)")
     s.set_defaults(fn=cmd_import)
+
+    s = sub.add_parser("import-dir", help="import every export in a folder, routed by data/accounts.json")
+    s.add_argument("dir", nargs="?", default=str(DEFAULT_INBOX))
+    s.add_argument("--accounts", default=None, help="account map JSON (default data/accounts.json)")
+    s.set_defaults(fn=cmd_import_dir)
 
     s = sub.add_parser("accounts", help="list accounts and coverage")
     s.set_defaults(fn=cmd_accounts)

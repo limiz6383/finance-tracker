@@ -1,0 +1,11 @@
+{
+  "_comment": "Copy to data/accounts.json (gitignored) and edit. 'match' globs are checked against the downloaded file's name, case-insensitive. 'format' routes a file by its detected layout when no glob matches. 'invert': true flips signs for a card whose export lists purchases as positive (Amex is handled automatically).",
+  "accounts": [
+    {"name": "chase-sapphire", "kind": "credit",    "format": "chase-credit",  "match": ["chase*activity*", "*sapphire*"]},
+    {"name": "bofa-checking",  "kind": "checking",  "format": "bofa-checking", "match": ["stmt*.csv", "*bofa*", "*bank of america*"]},
+    {"name": "amex",           "kind": "credit",    "format": "amex",          "match": ["activity*.csv", "*amex*"]},
+    {"name": "bilt",           "kind": "credit",                               "match": ["*bilt*"]},
+    {"name": "venmo",          "kind": "checking",  "format": "venmo",         "match": ["venmostatement*", "*venmo*"]},
+    {"name": "fidelity",       "kind": "retirement","format": "fidelity",      "match": ["accounts_history*", "history_for_account*", "*fidelity*"]}
+  ]
+}
