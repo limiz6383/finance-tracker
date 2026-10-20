@@ -1,2 +1,23 @@
 .DS_Store
 .automation/logs/
+
+# Private data never goes in git. This repo is meant to become a public tool.
+data/
+private/
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+config.local.*
+# Bank exports: keep them in data/ or private/. Only synthetic test fixtures are tracked.
+*.csv
+*.ofx
+*.qfx
+!tests/fixtures/*.csv
+!tests/fixtures/*.ofx
+!tests/fixtures/*.qfx
+
+__pycache__/
+*.pyc
+.venv/

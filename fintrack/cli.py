@@ -1,0 +1,162 @@
+"""Command line: python3 -m fintrack <command>"""
+from __future__ import annotations
+
+import argparse
+import sys
+
+from . import analysis as an
+from . import categorize as cz
+from .db import DEFAULT_DB, connect
+from .ledger import import_file
+
+money = an.fmt_money
+
+
+def cmd_import(conn, args):
+    for path in args.files:
+        r = import_file(conn, path, args.account, kind=args.kind, fmt=args.format, invert=args.invert)
+        print(f"{path}: {r.added} added, {r.skipped} already present ({r.format}); {r.uncategorized} uncategorized")
+
+
+def cmd_accounts(conn, args):
+    for a in conn.execute("""SELECT a.name, a.kind, COUNT(t.id) n, MIN(t.date) first, MAX(t.date) last,
+                                    COALESCE(SUM(t.amount_cents), 0) net
+                             FROM accounts a LEFT JOIN transactions t ON t.account_id = a.id
+                             GROUP BY a.id ORDER BY a.name"""):
+        print(f"{a['name']:<24} {a['kind']:<10} {a['n']:>5} tx  {a['first'] or '-'} .. {a['last'] or '-'}"
+              f"  net {money(a['net'])}")
+
+
+def cmd_cashflow(conn, args):
+    print(f"{'month':<8} {'income':>12} {'spending':>12} {'net':>12} {'saved':>6}")
+    for m in an.monthly_cashflow(conn)[-args.months:]:
+        rate = f"{m['savings_rate']:.0%}" if m["savings_rate"] is not None else "-"
+        print(f"{m['month']:<8} {money(m['income']):>12} {money(m['spending']):>12} {money(m['net']):>12} {rate:>6}")
+
+
+def cmd_report(conn, args):
+    month = args.month or an.latest_month(conn)
+    if not month:
+        print("No transactions yet. Import a bank export first: python3 -m fintrack import FILE --account NAME")
+        return
+    print(f"== Spending report {month} ==\n")
+    cats = an.spending_by_category(conn, month)
+    total = sum(v for _, v, _ in cats)
+    print(f"Spending by category (total {money(total)}):")
+    for c, v, share in cats:
+        print(f"  {c:<20} {money(v):>12} {share:>5.0%}")
+
+    anomalies = an.category_anomalies(conn, month)
+    print("\nUnusual vs your prior 3-month median:" if anomalies else "\nNo category is unusually high this month.")
+    for c, cur, base in anomalies:
+        print(f"  {c:<20} {money(cur):>12} vs usual {money(base)}")
+
+    print("\nTop merchants:")
+    for m, c, n in an.top_merchants(conn, month, limit=args.top):
+        print(f"  {m:<32} {money(c):>12}  ({n}x)")
+
+    uncategorized = conn.execute(
+        "SELECT COUNT(*) FROM transactions WHERE category IS NULL AND date LIKE ?", (month + "%",)).fetchone()[0]
+    if uncategorized:
+        print(f"\n{uncategorized} uncategorized transactions this month: python3 -m fintrack uncategorized")
+
+
+def cmd_recurring(conn, args):
+    rows = an.recurring_charges(conn)
+    if not rows:
+        print("No recurring charges detected yet (needs at least 3 charges per merchant).")
+        return
+    total = sum(r["annual_cents"] for r in rows)
+    print(f"Recurring charges, about {money(total)}/yr:")
+    for r in rows:
+        print(f"  {r['merchant']:<32} {money(r['typical_cents']):>10} every ~{r['cadence_days']}d"
+              f"  ({money(r['annual_cents'])}/yr, last {r['last_date']})")
+
+
+def cmd_uncategorized(conn, args):
+    rows = conn.execute("""SELECT merchant, COUNT(*) n, SUM(amount_cents) total, MIN(description) example
+                           FROM transactions WHERE category IS NULL
+                           GROUP BY merchant ORDER BY ABS(SUM(amount_cents)) DESC LIMIT ?""", (args.limit,))
+    for r in rows:
+        print(f"  {r['merchant']:<32} {r['n']:>3}x {money(r['total']):>12}   e.g. {r['example']}")
+    print('\nAdd a rule: python3 -m fintrack rule add "PATTERN" "Category"')
+
+
+def cmd_rule(conn, args):
+    if args.action == "add":
+        conn.execute("INSERT OR REPLACE INTO category_rules(pattern, category, priority) VALUES (?, ?, ?)",
+                     (args.pattern, args.category, args.priority))
+        n = cz.recategorize(conn)
+        conn.commit()
+        print(f"Rule added; {n} transactions recategorized.")
+    else:
+        cz.seed_default_rules(conn)
+        for r in conn.execute("SELECT pattern, category, priority FROM category_rules ORDER BY priority, pattern"):
+            print(f"  {r['priority']:>4}  {r['pattern']:<24} -> {r['category']}")
+
+
+def cmd_set_category(conn, args):
+    n = conn.execute("UPDATE transactions SET category = ?, category_source = 'manual' WHERE id = ?",
+                     (args.category, args.id)).rowcount
+    conn.commit()
+    print("Updated." if n else "No transaction with that id.")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="fintrack", description="Local personal finance ledger and spending analysis.")
+    p.add_argument("--db", default=None, help=f"ledger file (default {DEFAULT_DB}, or $FINTRACK_DB)")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    s = sub.add_parser("import", help="import CSV / OFX / QFX bank exports")
+    s.add_argument("files", nargs="+")
+    s.add_argument("--account", required=True, help="a name you choose, e.g. 'chase-sapphire'")
+    s.add_argument("--kind", default="checking", choices=["checking", "savings", "credit", "brokerage", "retirement"])
+    s.add_argument("--format", default="auto",
+                   choices=["auto", "chase-credit", "chase-checking", "debit-credit", "schwab-brokerage", "generic", "ofx"])
+    s.add_argument("--invert", action="store_true", help="flip signs (cards that export purchases as positive)")
+    s.set_defaults(fn=cmd_import)
+
+    s = sub.add_parser("accounts", help="list accounts and coverage")
+    s.set_defaults(fn=cmd_accounts)
+
+    s = sub.add_parser("cashflow", help="income, spending and savings rate by month")
+    s.add_argument("--months", type=int, default=12)
+    s.set_defaults(fn=cmd_cashflow)
+
+    s = sub.add_parser("report", help="one month's spending breakdown, anomalies, top merchants")
+    s.add_argument("--month", help="yyyy-mm (default: latest month with data)")
+    s.add_argument("--top", type=int, default=10)
+    s.set_defaults(fn=cmd_report)
+
+    s = sub.add_parser("recurring", help="detected subscriptions and other recurring charges")
+    s.set_defaults(fn=cmd_recurring)
+
+    s = sub.add_parser("uncategorized", help="merchants with no category yet")
+    s.add_argument("--limit", type=int, default=25)
+    s.set_defaults(fn=cmd_uncategorized)
+
+    s = sub.add_parser("rule", help="list or add categorization rules")
+    s.add_argument("action", choices=["list", "add"])
+    s.add_argument("pattern", nargs="?")
+    s.add_argument("category", nargs="?")
+    s.add_argument("--priority", type=int, default=5, help="lower wins; your rules default to 5, ahead of built-ins")
+    s.set_defaults(fn=cmd_rule)
+
+    s = sub.add_parser("set-category", help="manually set one transaction's category")
+    s.add_argument("id", type=int)
+    s.add_argument("category")
+    s.set_defaults(fn=cmd_set_category)
+    return p
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.command == "rule" and args.action == "add" and not (args.pattern and args.category):
+        print("usage: fintrack rule add PATTERN CATEGORY", file=sys.stderr)
+        return 2
+    conn = connect(args.db)
+    try:
+        args.fn(conn, args)
+    finally:
+        conn.close()
+    return 0

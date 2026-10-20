@@ -1,0 +1,27 @@
+# fintrack
+
+A local personal finance ledger: import bank exports, see where money goes.
+Python 3.9+, standard library only, data in one SQLite file that never leaves your machine.
+
+```sh
+# 1. Download CSV or OFX/QFX exports from your bank sites into data/inbox/ (gitignored)
+# 2. Import them; re-importing overlapping files is safe
+python3 -m fintrack import data/inbox/chase_card.csv --account sapphire --kind credit
+python3 -m fintrack import data/inbox/checking.csv  --account checking
+python3 -m fintrack import data/inbox/savings.qfx   --account hysa --kind savings
+
+# 3. Look
+python3 -m fintrack cashflow          # income / spending / savings rate by month
+python3 -m fintrack report            # latest month by category, unusual spend, top merchants
+python3 -m fintrack recurring         # subscriptions and other repeating charges
+python3 -m fintrack uncategorized     # merchants that need a rule
+python3 -m fintrack rule add "PHILZ" "Coffee"
+```
+
+The ledger lives at `data/finance.db` (override with `--db` or `FINTRACK_DB`).
+Amounts are signed from the account's point of view: + in, - out. Moves between
+your own accounts are tagged `Transfer` and left out of income and spending.
+
+Tests: `python3 -m unittest discover -s tests`
+
+See [PLAN.md](PLAN.md) for what's next.
