@@ -51,6 +51,13 @@ CREATE TABLE IF NOT EXISTS transactions (
 CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date);
 CREATE INDEX IF NOT EXISTS idx_tx_category ON transactions(category);
 
+CREATE TABLE IF NOT EXISTS balances (
+    account_id    INTEGER NOT NULL REFERENCES accounts(id),
+    date          TEXT NOT NULL,
+    balance_cents INTEGER NOT NULL,
+    PRIMARY KEY (account_id, date)
+);
+
 CREATE TABLE IF NOT EXISTS category_rules (
     id       INTEGER PRIMARY KEY,
     pattern  TEXT NOT NULL,                  -- case-insensitive substring of description

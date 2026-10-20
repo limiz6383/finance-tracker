@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 from . import analysis as an
 from . import categorize as cz
@@ -31,6 +32,46 @@ def cmd_import_dir(conn, args):
         else:
             print(f"{name} -> {acct}: {r.added} added, {r.skipped} already present ({r.format}); "
                   f"{r.uncategorized} uncategorized")
+
+
+def cmd_simplefin_claim(conn, args):
+    from . import simplefin
+    path = simplefin.claim(args.token)
+    print(f"Saved SimpleFIN access to {path} (private, gitignored). Next: python3 -m fintrack sync")
+
+
+def cmd_sync(conn, args):
+    from . import simplefin
+    try:
+        url = simplefin.access_url()
+        accounts = load_accounts(args.accounts)
+    except FileNotFoundError as e:
+        print(e, file=sys.stderr)
+        return
+    payload = simplefin.fetch(url, days=args.days)
+    for err in payload.get("errors", []):
+        print(f"SimpleFIN says: {err}")
+    for label, name, added, skipped in simplefin.sync(conn, payload, accounts):
+        if name is None:
+            print(f"SKIPPED {label}: add a 'simplefin' entry for it in your account map")
+        else:
+            print(f"{label} -> {name}: {added} added, {skipped} already present")
+
+
+def cmd_weekly(conn, args):
+    """Sync (if set up), import the inbox (if present), then print the latest report."""
+    from . import simplefin
+    try:
+        simplefin.access_url()
+        cmd_sync(conn, args)
+    except FileNotFoundError:
+        print("SimpleFIN not set up; skipping sync.")
+    if Path(args.dir).is_dir():
+        cmd_import_dir(conn, args)
+    print()
+    cmd_cashflow(conn, argparse.Namespace(months=3))
+    print()
+    cmd_report(conn, argparse.Namespace(month=None, top=10))
 
 
 def cmd_accounts(conn, args):
@@ -136,6 +177,21 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("dir", nargs="?", default=str(DEFAULT_INBOX))
     s.add_argument("--accounts", default=None, help="account map JSON (default data/accounts.json)")
     s.set_defaults(fn=cmd_import_dir)
+
+    s = sub.add_parser("simplefin-claim", help="one-time: trade a SimpleFIN setup token for read-only access")
+    s.add_argument("token")
+    s.set_defaults(fn=cmd_simplefin_claim)
+
+    s = sub.add_parser("sync", help="pull recent transactions and balances from SimpleFIN")
+    s.add_argument("--days", type=int, default=30)
+    s.add_argument("--accounts", default=None, help="account map JSON (default data/accounts.json)")
+    s.set_defaults(fn=cmd_sync)
+
+    s = sub.add_parser("weekly", help="sync + import the inbox + summary; what the weekly job runs")
+    s.add_argument("--days", type=int, default=30)
+    s.add_argument("--dir", default=str(DEFAULT_INBOX))
+    s.add_argument("--accounts", default=None)
+    s.set_defaults(fn=cmd_weekly)
 
     s = sub.add_parser("accounts", help="list accounts and coverage")
     s.set_defaults(fn=cmd_accounts)

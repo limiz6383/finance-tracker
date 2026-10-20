@@ -142,6 +142,56 @@ class MoreFormatsTests(unittest.TestCase):
         self.assertIsNone(results["chase_checking.csv"][0])                 # nobody claims it
 
 
+class SimpleFINTests(unittest.TestCase):
+    ACCOUNTS = [{"name": "sapphire", "kind": "credit", "simplefin": ["chase", "sapphire"]}]
+    PAYLOAD = {"errors": [], "accounts": [
+        {"org": {"name": "Chase"}, "id": "A1", "name": "Sapphire Preferred", "balance": "-123.45",
+         "balance-date": 1792540800, "transactions": [
+             {"id": "t1", "posted": 1792454400, "amount": "-15.49", "description": "NETFLIX.COM"},
+             {"id": "t2", "posted": 1792454400, "amount": "-4.00", "description": "BLUE BOTTLE", "pending": True},
+             {"id": "t3", "posted": 1792454400, "amount": "300.00", "description": "Payment Thank You-Mobile"}]},
+        {"org": {"name": "Some Bank"}, "id": "B1", "name": "Old Savings", "balance": "1.00", "transactions": []}]}
+
+    def test_sync_is_idempotent_skips_pending_and_unmapped(self):
+        from fintrack import simplefin
+        conn = connect(":memory:")
+        first = simplefin.sync(conn, self.PAYLOAD, self.ACCOUNTS)
+        second = simplefin.sync(conn, self.PAYLOAD, self.ACCOUNTS)
+        rows = conn.execute("SELECT amount_cents, category FROM transactions ORDER BY amount_cents").fetchall()
+        bal = conn.execute("SELECT balance_cents FROM balances").fetchone()[0]
+        conn.close()
+        self.assertEqual(first, [("Chase / Sapphire Preferred", "sapphire", 2, 0), ("Some Bank / Old Savings", None, 0, 0)])
+        self.assertEqual(second[0], ("Chase / Sapphire Preferred", "sapphire", 0, 2))
+        self.assertEqual([tuple(r) for r in rows], [(-1549, "Subscriptions"), (30000, "Transfer")])
+        self.assertEqual(bal, -12345)
+
+    def test_claim_writes_private_file_and_fetch_sends_basic_auth(self):
+        import base64, tempfile
+        from unittest import mock
+        from fintrack import simplefin
+        seen = []
+
+        class Resp(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+
+        def fake_urlopen(req, timeout=None):
+            seen.append(req)
+            if req.get_method() == "POST":
+                return Resp(b"https://user:p%40ss@bridge.example/simplefin")
+            return Resp(b'{"errors": [], "accounts": []}')
+
+        token = base64.b64encode(b"https://bridge.example/claim/abc").decode()
+        with tempfile.TemporaryDirectory() as d, mock.patch("urllib.request.urlopen", fake_urlopen):
+            path = simplefin.claim(token, Path(d) / "simplefin.url")
+            self.assertEqual(oct(path.stat().st_mode & 0o777), "0o600")
+            url = simplefin.access_url(path)
+            simplefin.fetch(url, days=7)
+        get = seen[1]
+        self.assertTrue(get.full_url.startswith("https://bridge.example/simplefin/accounts?start-date="))
+        self.assertEqual(get.get_header("Authorization"), "Basic " + base64.b64encode(b"user:p@ss").decode())
+
+
 class AnalysisTests(unittest.TestCase):
     def setUp(self):
         self.conn = loaded()

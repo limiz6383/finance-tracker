@@ -16,8 +16,11 @@ Linking bank logins failed before, so the default path needs no credentials at a
 | Path | How | Reliability | Cost | Status |
 |---|---|---|---|---|
 | **CSV / OFX / QFX export** | Download from each bank's site, drop into `data/inbox/`, run `fintrack import` | Works with every US bank; nothing to break | Free | **Built (this PR)** |
-| SimpleFIN Bridge | One read-only access token, no bank password stored by us; pulls daily | Good for most big US banks, via MX | ~$15/yr | Phase 1b, optional |
+| SimpleFIN Bridge | One read-only access token, no bank password stored by us; pulled weekly | Good for most big US banks, via MX | ~$15/yr | **Built**, optional |
 | Plaid | Developer account; production access needs an application | Best coverage, but personal-use approval and OAuth setup are where most DIY linking fails | Free tier limited | Not planned |
+
+Accounts: Chase Sapphire, Bank of America, Amex, Bilt, Venmo, Fidelity. A weekly
+macOS job (`scripts/install-weekly.sh`) syncs, imports `data/inbox/`, and writes a report.
 
 Import is idempotent: re-importing an overlapping export adds nothing, so the
 monthly habit is "download last 60 days from each account, import all".

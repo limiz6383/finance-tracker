@@ -18,6 +18,28 @@ python3 -m fintrack uncategorized     # merchants that need a rule
 python3 -m fintrack rule add "PHILZ" "Coffee"
 ```
 
+## Weekly refresh
+
+```sh
+cp accounts.example.json data/accounts.json   # edit names/globs to taste; stays private
+bash scripts/install-weekly.sh                # macOS: runs every Sunday 9:00
+```
+
+Each run pulls the last 30 days from SimpleFIN (if set up), imports anything in
+`data/inbox/`, and writes a report to `data/reports/`. Re-runs never duplicate.
+
+Automatic pulls (optional, read-only): sign up at SimpleFIN Bridge, connect your
+banks there, copy the setup token, then run once:
+
+```sh
+python3 -m fintrack simplefin-claim <setup token>   # saves access to data/simplefin.url (private)
+python3 -m fintrack sync                            # lists any accounts still unmapped
+```
+
+Use one source per account (either SimpleFIN or downloaded files), or the same
+transactions will be counted twice. Venmo payments are counted on the Venmo
+side; the matching bank/card line is tagged `Transfer`, so import Venmo too.
+
 The ledger lives at `data/finance.db` (override with `--db` or `FINTRACK_DB`).
 Amounts are signed from the account's point of view: + in, - out. Moves between
 your own accounts are tagged `Transfer` and left out of income and spending.
