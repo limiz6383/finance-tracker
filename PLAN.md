@@ -63,6 +63,22 @@ Brings back the macro/news layer that the July review cut, at your request. It i
 - It never tells you to buy or sell a security on news, flags news that would tempt a move
   your own policy rules out, and never trades or moves money.
 
+## 4. Personal profile and purchase chat (built)
+
+- `fintrack profile` builds a plain-text profile from your data: average income,
+  spending and surplus over recent complete months, typical spend per category with its
+  range, what's running high this month, recurring charges, top merchants, balances,
+  investment mix and written policy, plus `data/me.md`, your own notes on life, goals,
+  planned expenses and rules.
+- `fintrack ask "should I buy a $400 jacket?"` opens a Claude Code chat with that profile.
+  It frames the price against your surplus and usual spending, checks your own rules,
+  suggests the right card, and ends with buy / wait / skip and the deciding reason.
+  It can run `fintrack` commands read-only for details, and offers to add durable facts
+  you mention to `data/me.md`, writing only after you say yes.
+- What leaves your machine: the profile text and whatever you type go to Anthropic as part
+  of the chat. Raw transactions stay local unless the chat runs a fintrack command
+  to look something up, and that output is sent too. Nothing personal is committed.
+
 ## Privacy
 
 - `data/`, `private/`, `*.db`, `.env`, and bank export files are gitignored. Only

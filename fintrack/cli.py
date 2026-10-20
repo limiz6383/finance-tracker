@@ -109,6 +109,32 @@ def cmd_check_briefing(conn, args):
     print("OK: every number is sourced or computed, disclaimer present.")
 
 
+def cmd_profile(conn, args):
+    from . import profile
+    print(profile.build(conn, months=args.months))
+
+
+def cmd_ask(conn, args):
+    """Open a Claude Code chat that knows your profile and can run fintrack read-only."""
+    import os
+    import shutil
+    from . import profile
+    claude = os.environ.get("CLAUDE_BIN") or shutil.which("claude") or str(Path.home() / ".local/bin/claude")
+    if not Path(claude).exists():
+        print("Needs Claude Code installed (https://claude.com/claude-code), or set CLAUDE_BIN.", file=sys.stderr)
+        return
+    root = Path(__file__).resolve().parent.parent
+    system = (root / "scripts" / "ask-system-prompt.md").read_text() + profile.build(conn, months=args.months)
+    conn.close()
+    cmd = [claude, "--append-system-prompt", system,
+           "--allowedTools", "Bash(python3 -m fintrack:*)", "Read", "Edit(data/me.md)",
+           "--disallowedTools", "Write", "WebFetch", "WebSearch"]
+    if args.question:
+        cmd.append(" ".join(args.question))
+    os.chdir(root)
+    os.execv(claude, cmd)
+
+
 def cmd_accounts(conn, args):
     for a in conn.execute("""SELECT a.name, a.kind, COUNT(t.id) n, MIN(t.date) first, MAX(t.date) last,
                                     COALESCE(SUM(t.amount_cents), 0) net
@@ -238,6 +264,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("file")
     s.add_argument("--facts", help="portfolio facts JSON the briefing was written from")
     s.set_defaults(fn=cmd_check_briefing)
+
+    s = sub.add_parser("profile", help="your financial profile, as the chat sees it")
+    s.add_argument("--months", type=int, default=6)
+    s.set_defaults(fn=cmd_profile)
+
+    s = sub.add_parser("ask", help="chat about a purchase or decision with your full financial context")
+    s.add_argument("question", nargs="*")
+    s.add_argument("--months", type=int, default=6)
+    s.set_defaults(fn=cmd_ask)
 
     s = sub.add_parser("accounts", help="list accounts and coverage")
     s.set_defaults(fn=cmd_accounts)

@@ -53,6 +53,17 @@ If Claude Code is installed, the weekly job also writes a market and policy brie
 checker rejects any briefing containing a number that is neither computed from your
 holdings nor backed by a cited source.
 
+## Purchase chat
+
+```sh
+cp me.example.md data/me.md          # your life, goals, planned expenses, rules (private)
+python3 -m fintrack profile          # what the chat knows about you
+python3 -m fintrack ask "should I buy a $400 jacket?"
+```
+
+`ask` opens Claude Code with your profile as context (needs Claude Code installed). The
+profile and your messages are sent to Anthropic for the chat; nothing is committed to git.
+
 The ledger lives at `data/finance.db` (override with `--db` or `FINTRACK_DB`).
 Amounts are signed from the account's point of view: + in, - out. Moves between
 your own accounts are tagged `Transfer` and left out of income and spending.
