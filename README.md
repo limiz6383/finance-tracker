@@ -40,6 +40,19 @@ Use one source per account (either SimpleFIN or downloaded files), or the same
 transactions will be counted twice. Venmo payments are counted on the Venmo
 side; the matching bank/card line is tagged `Transfer`, so import Venmo too.
 
+## Portfolio and weekly briefing
+
+```sh
+cp portfolio.example.json data/portfolio.json   # your policy, targets, asset classes
+# put broker "positions" CSV downloads (Fidelity, Schwab, ...) in data/positions/
+python3 -m fintrack portfolio                   # weights, drift from targets
+```
+
+If Claude Code is installed, the weekly job also writes a market and policy briefing to
+`data/reports/briefing-<date>.md`. It is informational only, not financial advice, and a
+checker rejects any briefing containing a number that is neither computed from your
+holdings nor backed by a cited source.
+
 The ledger lives at `data/finance.db` (override with `--db` or `FINTRACK_DB`).
 Amounts are signed from the account's point of view: + in, - out. Moves between
 your own accounts are tagged `Transfer` and left out of income and spending.

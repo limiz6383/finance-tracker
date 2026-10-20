@@ -1,0 +1,14 @@
+{
+  "_comment": "Copy to data/portfolio.json (gitignored). Positions exports go in data/positions/. 'manual_holdings' covers accounts with no export (values in dollars).",
+  "policy": "100% equity, global, small-cap and emerging-market tilts, 40+ year horizon. No leveraged ETFs, no single-stock concentration, no sector bets, no crypto in retirement accounts.",
+  "targets": {"SCHX": 40, "SCHF": 20, "SCHA": 25, "SCHE": 15},
+  "targets_accounts": ["roth"],
+  "rebalance_band_pp": 5,
+  "asset_classes": {
+    "SCHX": "US large cap", "SCHA": "US small cap", "SCHF": "International developed",
+    "SCHE": "Emerging markets", "FXAIX": "US large cap", "SPAXX": "Cash", "CASH": "Cash"
+  },
+  "manual_holdings": [
+    {"account": "Example Roth IRA", "symbol": "SCHA", "value": 1000.00}
+  ]
+}

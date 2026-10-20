@@ -192,6 +192,57 @@ class SimpleFINTests(unittest.TestCase):
         self.assertEqual(get.get_header("Authorization"), "Basic " + base64.b64encode(b"user:p@ss").decode())
 
 
+class PortfolioTests(unittest.TestCase):
+    def facts(self):
+        import json, shutil, tempfile
+        from fintrack import portfolio as pf
+        config = json.loads((Path(__file__).parent.parent / "portfolio.example.json").read_text())
+        with tempfile.TemporaryDirectory() as d:
+            for f in FIX.glob("*Positions*.csv"):
+                shutil.copy(f, d)
+            return pf.analyze(pf.load_holdings(config, d), config)
+
+    def test_positions_parsing(self):
+        from fintrack.portfolio import parse_positions
+        fid = parse_positions(FIX / "Portfolio_Positions_Oct-20-2026.csv")
+        self.assertEqual([(h["symbol"], h["value_cents"], h["account"]) for h in fid],
+                         [("FXAIX", 200000, "EXAMPLE 401K"), ("SPAXX", 50000, "EXAMPLE 401K")])
+        sch = parse_positions(FIX / "Roth-Positions-2026-10-20.csv")
+        self.assertEqual([(h["symbol"], h["value_cents"]) for h in sch],
+                         [("SCHX", 250000), ("SCHF", 100000), ("CASH", 10000)])
+        self.assertTrue(sch[0]["account"].startswith("Roth Contributory IRA"))
+
+    def test_drift_only_counts_target_accounts(self):
+        f = self.facts()
+        self.assertEqual(f["total_cents"], 710000)
+        self.assertEqual(f["targets_total_cents"], 460000)  # Roth + manual Roth holding, not the 401k
+        drift = {d["symbol"]: d for d in f["target_drift"]}
+        self.assertEqual(drift["SCHX"]["actual_pct"], 54.3)
+        self.assertEqual(drift["SCHE"]["rebalance_cents"], 69000)
+        self.assertEqual(sorted(f["outside_band"]), ["SCHE", "SCHX"])
+
+
+class BriefingCheckTests(unittest.TestCase):
+    FACTS = {"total_cents": 710000, "target_drift": [{"symbol": "SCHX", "actual_pct": 54.3, "drift_pp": 14.3}]}
+
+    def check(self, text):
+        from fintrack.briefing import check
+        return check(text, self.FACTS)
+
+    def test_passes_sourced_and_computed_numbers(self):
+        text = ("Informational only, not financial advice.\n## What changed\n"
+                "- CPI rose 0.4% in September ([source](https://www.bls.gov/cpi/))\n"
+                "## Policy check\n- SCHX is 54.3%, 14.3pp over target; the portfolio is $7,100.00.\n"
+                "- Watch the 2027 budget and the 2026-11-04 election; 3 items.\n")
+        self.assertEqual(self.check(text), [])
+
+    def test_rejects_unsourced_number_and_missing_disclaimer(self):
+        problems = self.check("## What changed\n- Oil jumped 18% this week.\n")
+        self.assertEqual(len(problems), 2)
+        self.assertIn("disclaimer", problems[0])
+        self.assertIn("'18%'", problems[1])
+
+
 class AnalysisTests(unittest.TestCase):
     def setUp(self):
         self.conn = loaded()

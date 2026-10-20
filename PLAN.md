@@ -44,21 +44,24 @@ What each export looks like (detected automatically):
 Next: budgets per category, year-over-year comparisons, a small local HTML
 dashboard, and balance snapshots for net worth.
 
-## 3. Market and policy briefing (planned)
+## 3. Market and policy briefing (built, runs weekly)
 
-This brings back the macro/news layer that the July review cut. It is
+Brings back the macro/news layer that the July review cut, at your request. It is
 **informational, not financial advice**, and is built so it can't quietly become a trading signal:
 
-- A scheduled job (same LaunchAgent + headless Claude pattern already in `.automation/`)
-  researches rates, inflation, jobs, trade/tariff and election news, and sector concentration.
-- It reads your holdings and written investment policy from your private config, and
-  reports **exposure, not orders**: e.g. "your US large-cap fund is ~20% semiconductors;
-  here is what moved them this month".
-- Every claim carries a source URL retrieved in that run; every number is either from
-  the source or computed by the tool. A validator blocks output with unsourced numbers.
-- When a suggestion would conflict with your own policy (e.g. a sector bet), it says so
-  and shows the policy line it conflicts with.
-- It never trades or moves money.
+- `fintrack portfolio` reads broker positions exports (`data/positions/`) and
+  `data/portfolio.json` (policy, targets, asset classes) and computes every portfolio
+  number: weights, asset-class mix, drift from targets, dollars to rebalance.
+- `scripts/briefing.sh` (run by the weekly job) has headless Claude Code research rates,
+  inflation, jobs, trade and tariffs, elections and geopolitics, then write
+  `data/reports/briefing-<date>.md`: what changed (each line sourced), what it means for
+  the asset classes you hold, a policy check, and what to watch.
+- It keeps `data/reports/themes.md`, a running list of the themes it tracks and when
+  they resolve, and reads it each week. That is how it learns over time.
+- `fintrack check-briefing` rejects a briefing that lacks the disclaimer or contains a
+  number that is neither computed by the tool nor on a line with a source URL.
+- It never tells you to buy or sell a security on news, flags news that would tempt a move
+  your own policy rules out, and never trades or moves money.
 
 ## Privacy
 

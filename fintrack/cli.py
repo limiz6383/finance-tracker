@@ -74,6 +74,41 @@ def cmd_weekly(conn, args):
     cmd_report(conn, argparse.Namespace(month=None, top=10))
 
 
+def cmd_portfolio(conn, args):
+    import json
+    from . import portfolio as pf
+    config = pf.load_config(args.config)
+    facts = pf.analyze(pf.load_holdings(config, args.positions), config)
+    if args.json:
+        print(json.dumps(facts, indent=2))
+        return
+    if not facts["positions"]:
+        print("No holdings yet. Put broker positions exports in data/positions/ "
+              "and copy portfolio.example.json to data/portfolio.json.")
+        return
+    print(f"Portfolio {money(facts['total_cents'])}")
+    for p in facts["positions"]:
+        print(f"  {p['symbol']:<8} {money(p['value_cents']):>12} {p['weight_pct']:>5.1f}%  {p['asset_class']}")
+    if facts["target_drift"]:
+        print(f"\nVs targets (rebalance band +/-{facts['rebalance_band_pp']}pp):")
+        for d in facts["target_drift"]:
+            flag = "  OUTSIDE BAND" if d["symbol"] in facts["outside_band"] else ""
+            print(f"  {d['symbol']:<8} target {d['target_pct']:>4}%  actual {d['actual_pct']:>5.1f}%  "
+                  f"({d['drift_pp']:+.1f}pp, {money(d['rebalance_cents'])} to target){flag}")
+
+
+def cmd_check_briefing(conn, args):
+    import json
+    from . import briefing
+    facts = json.loads(Path(args.facts).read_text()) if args.facts else {}
+    problems = briefing.check(Path(args.file).read_text(), facts)
+    for p in problems:
+        print(p)
+    if problems:
+        sys.exit(1)
+    print("OK: every number is sourced or computed, disclaimer present.")
+
+
 def cmd_accounts(conn, args):
     for a in conn.execute("""SELECT a.name, a.kind, COUNT(t.id) n, MIN(t.date) first, MAX(t.date) last,
                                     COALESCE(SUM(t.amount_cents), 0) net
@@ -192,6 +227,17 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dir", default=str(DEFAULT_INBOX))
     s.add_argument("--accounts", default=None)
     s.set_defaults(fn=cmd_weekly)
+
+    s = sub.add_parser("portfolio", help="holdings, allocation and drift from your targets")
+    s.add_argument("--json", action="store_true", help="facts for the briefing")
+    s.add_argument("--config", default=None, help="default data/portfolio.json")
+    s.add_argument("--positions", default=None, help="folder of positions exports (default data/positions)")
+    s.set_defaults(fn=cmd_portfolio)
+
+    s = sub.add_parser("check-briefing", help="reject a briefing with unsourced numbers or no disclaimer")
+    s.add_argument("file")
+    s.add_argument("--facts", help="portfolio facts JSON the briefing was written from")
+    s.set_defaults(fn=cmd_check_briefing)
 
     s = sub.add_parser("accounts", help="list accounts and coverage")
     s.set_defaults(fn=cmd_accounts)
