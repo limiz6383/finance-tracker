@@ -264,6 +264,24 @@ class ProfileTests(unittest.TestCase):
         self.assertIn("Never invent figures", prompt)
 
 
+class DemoTests(unittest.TestCase):
+    def test_demo_builds_isolated_data_and_refuses_real_folders(self):
+        import tempfile
+        from fintrack import demo
+        with tempfile.TemporaryDirectory() as d:
+            dest = demo.build(Path(d) / "demo")
+            conn = connect(dest / "finance.db")
+            names = {r[0] for r in conn.execute("SELECT name FROM accounts")}
+            conn.close()
+            self.assertEqual(names, {"chase-sapphire", "bofa-checking", "amex", "venmo", "fidelity",
+                                     "demo-checking", "demo-savings"})
+            demo.build(dest)  # rebuilding its own folder is fine
+            real = Path(d) / "real"
+            real.mkdir()
+            with self.assertRaises(SystemExit):
+                demo.build(real)
+
+
 class AnalysisTests(unittest.TestCase):
     def setUp(self):
         self.conn = loaded()

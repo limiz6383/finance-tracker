@@ -15,10 +15,10 @@ import re
 from pathlib import Path
 
 from .importers import parse_cents
+from .paths import DATA
 
-ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_CONFIG = ROOT / "data" / "portfolio.json"
-DEFAULT_POSITIONS = ROOT / "data" / "positions"
+DEFAULT_CONFIG = DATA / "portfolio.json"
+DEFAULT_POSITIONS = DATA / "positions"
 
 _SKIP_SYMBOLS = {"account total", "pending activity", "total", ""}
 

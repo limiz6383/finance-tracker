@@ -19,9 +19,9 @@ from pathlib import Path
 from . import categorize as cz
 from .db import get_or_create_account
 from .importers import ParsedTx, dedupe_keys
+from .paths import DATA
 
-ROOT = Path(__file__).resolve().parent.parent
-ACCESS_FILE = ROOT / "data" / "simplefin.url"
+ACCESS_FILE = DATA / "simplefin.url"
 
 
 def claim(setup_token: str, access_file: Path = ACCESS_FILE) -> Path:

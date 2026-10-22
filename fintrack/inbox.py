@@ -16,10 +16,10 @@ from pathlib import Path
 
 from .importers import parse_file
 from .ledger import ImportResult, import_file
+from .paths import DATA
 
-ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_ACCOUNTS = Path(os.environ.get("FINTRACK_ACCOUNTS", ROOT / "data" / "accounts.json"))
-DEFAULT_INBOX = ROOT / "data" / "inbox"
+DEFAULT_ACCOUNTS = Path(os.environ.get("FINTRACK_ACCOUNTS") or DATA / "accounts.json")
+DEFAULT_INBOX = DATA / "inbox"
 EXTENSIONS = {".csv", ".ofx", ".qfx"}
 
 

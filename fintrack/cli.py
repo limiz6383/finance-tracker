@@ -124,15 +124,31 @@ def cmd_ask(conn, args):
         print("Needs Claude Code installed (https://claude.com/claude-code), or set CLAUDE_BIN.", file=sys.stderr)
         return
     root = Path(__file__).resolve().parent.parent
-    system = (root / "scripts" / "ask-system-prompt.md").read_text() + profile.build(conn, months=args.months)
+    notes = profile.DEFAULT_NOTES
+    try:
+        notes_rule = str(notes.resolve().relative_to(root))
+    except ValueError:
+        notes_rule = "/" + str(notes.resolve())  # Claude Code writes absolute paths as //path
+    system = ((root / "scripts" / "ask-system-prompt.md").read_text().replace("data/me.md", str(notes))
+              + profile.build(conn, months=args.months))
     conn.close()
     cmd = [claude, "--append-system-prompt", system,
-           "--allowedTools", "Bash(python3 -m fintrack:*)", "Read", "Edit(data/me.md)",
+           "--allowedTools", "Bash(python3 -m fintrack:*)", "Read", f"Edit({notes_rule})",
            "--disallowedTools", "Write", "WebFetch", "WebSearch"]
     if args.question:
         cmd.append(" ".join(args.question))
     os.chdir(root)
     os.execv(claude, cmd)
+
+
+def cmd_demo(conn, args):
+    from . import demo
+    dest = Path(args.dir).resolve()
+    demo.build(dest)
+    print(f"Demo data (all fake) is in {dest}. Point the tool at it for this terminal:\n")
+    print(f"  export FINTRACK_DATA={dest}\n")
+    print("Then try:  python3 -m fintrack report | cashflow | recurring | portfolio | profile | ask\n"
+          "Undo with: unset FINTRACK_DATA   (your real data/ folder is never touched)")
 
 
 def cmd_accounts(conn, args):
@@ -274,6 +290,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--months", type=int, default=6)
     s.set_defaults(fn=cmd_ask)
 
+    s = sub.add_parser("demo", help="create a folder of fake sample data to try every command safely")
+    s.add_argument("--dir", default="demo-data")
+    s.set_defaults(fn=cmd_demo, no_db=True)
+
     s = sub.add_parser("accounts", help="list accounts and coverage")
     s.set_defaults(fn=cmd_accounts)
 
@@ -312,6 +332,9 @@ def main(argv=None) -> int:
     if args.command == "rule" and args.action == "add" and not (args.pattern and args.category):
         print("usage: fintrack rule add PATTERN CATEGORY", file=sys.stderr)
         return 2
+    if getattr(args, "no_db", False):
+        args.fn(None, args)
+        return 0
     conn = connect(args.db)
     try:
         args.fn(conn, args)

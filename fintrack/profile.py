@@ -13,9 +13,9 @@ from pathlib import Path
 
 from . import analysis as an
 from . import portfolio as pf
+from .paths import DATA
 
-ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_NOTES = ROOT / "data" / "me.md"
+DEFAULT_NOTES = DATA / "me.md"
 
 ESSENTIAL = {"Rent", "Utilities", "Phone", "Groceries", "Health", "Transit", "Gas", "Insurance", "Auto", "Fees"}
 
@@ -101,7 +101,7 @@ def build(conn: sqlite3.Connection, months: int = 6, notes_path: Path | None = N
 
     notes = notes_path or DEFAULT_NOTES
     if notes.exists():
-        out += ["## In your own words (data/me.md)", notes.read_text().strip(), ""]
+        out += ["## In your own words", notes.read_text().strip(), ""]
     else:
         out += ["## In your own words", "(No data/me.md yet: goals, lifestyle and preferences are unknown.)", ""]
     return "\n".join(out)

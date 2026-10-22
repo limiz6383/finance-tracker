@@ -13,7 +13,9 @@ import os
 import sqlite3
 from pathlib import Path
 
-DEFAULT_DB = Path(os.environ.get("FINTRACK_DB", Path(__file__).resolve().parent.parent / "data" / "finance.db"))
+from .paths import DATA
+
+DEFAULT_DB = Path(os.environ.get("FINTRACK_DB") or DATA / "finance.db")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS accounts (

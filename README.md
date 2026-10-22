@@ -3,6 +3,20 @@
 A local personal finance ledger: import bank exports, see where money goes.
 Python 3.9+, standard library only, data in one SQLite file that never leaves your machine.
 
+## Try it with fake data first
+
+```sh
+git clone https://github.com/limiz6383/finance-tracker.git && cd finance-tracker
+git checkout claude/project-thread-s746yi
+python3 -m fintrack demo                 # builds demo-data/ from the synthetic test files
+export FINTRACK_DATA="$PWD/demo-data"    # this terminal now uses the fake data
+python3 -m fintrack report
+python3 -m fintrack ask "should I buy a $400 jacket?"   # needs Claude Code installed
+unset FINTRACK_DATA                      # back to your real data/ folder
+```
+
+## Using your own data
+
 ```sh
 # 1. Download CSV or OFX/QFX exports from your bank sites into data/inbox/ (gitignored)
 # 2. Import them; re-importing overlapping files is safe
