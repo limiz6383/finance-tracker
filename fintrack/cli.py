@@ -56,6 +56,8 @@ def cmd_sync(conn, args):
             print(f"SKIPPED {label}: add a 'simplefin' entry for it in your account map")
         else:
             print(f"{label} -> {name}: {added} added, {skipped} already present")
+    from . import networth
+    networth.record_snapshot(conn)
 
 
 def cmd_weekly(conn, args):
@@ -68,6 +70,8 @@ def cmd_weekly(conn, args):
         print("SimpleFIN not set up; skipping sync.")
     if Path(args.dir).is_dir():
         cmd_import_dir(conn, args)
+    from . import networth
+    networth.record_snapshot(conn)
     print()
     cmd_cashflow(conn, argparse.Namespace(months=3))
     print()
@@ -117,28 +121,45 @@ def cmd_profile(conn, args):
 def cmd_ask(conn, args):
     """Open a Claude Code chat that knows your profile and can run fintrack read-only."""
     import os
-    import shutil
-    from . import profile
-    claude = os.environ.get("CLAUDE_BIN") or shutil.which("claude") or str(Path.home() / ".local/bin/claude")
-    if not Path(claude).exists():
-        print("Needs Claude Code installed (https://claude.com/claude-code), or set CLAUDE_BIN.", file=sys.stderr)
-        return
-    root = Path(__file__).resolve().parent.parent
-    notes = profile.DEFAULT_NOTES
+    from . import chat
     try:
-        notes_rule = str(notes.resolve().relative_to(root))
-    except ValueError:
-        notes_rule = "/" + str(notes.resolve())  # Claude Code writes absolute paths as //path
-    system = ((root / "scripts" / "ask-system-prompt.md").read_text().replace("data/me.md", str(notes))
-              + profile.build(conn, months=args.months))
+        cmd = chat.interactive_command(conn, " ".join(args.question), months=args.months)
+    except chat.ChatError as e:
+        print(e, file=sys.stderr)
+        return
     conn.close()
-    cmd = [claude, "--append-system-prompt", system,
-           "--allowedTools", "Bash(python3 -m fintrack:*)", "Read", f"Edit({notes_rule})",
-           "--disallowedTools", "Write", "WebFetch", "WebSearch"]
-    if args.question:
-        cmd.append(" ".join(args.question))
-    os.chdir(root)
-    os.execv(claude, cmd)
+    os.chdir(chat.ROOT)
+    os.execv(cmd[0], cmd)
+
+
+def cmd_ui(conn, args):
+    from . import web
+    conn.close()
+    web.serve(args.db, port=args.port, open_browser=not args.no_open)
+
+
+def cmd_balance(conn, args):
+    from . import networth
+    try:
+        when = networth.set_balance(conn, args.account, args.amount, args.date)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return
+    networth.record_snapshot(conn)
+    print(f"Saved {args.account} balance for {when}.")
+
+
+def cmd_networth(conn, args):
+    from . import networth
+    n = networth.compute(conn)
+    print(f"Net worth {money(n['net_worth_cents'])}  =  cash {money(n['cash_cents'])} + "
+          f"investments {money(n['investments_cents'])} - debt {money(n['debt_cents'])}")
+    for a in n["accounts"]:
+        note = "" if a["counted"] else "  (not counted: investments come from your positions files)"
+        print(f"  {a['account']:<20} {a['kind']:<10} {money(a['balance_cents']):>14}  as of {a['as_of']}{note}")
+    if n["missing_balances"]:
+        print("No balance yet for: " + ", ".join(n["missing_balances"]) +
+              "\n  set one with: python3 -m fintrack balance ACCOUNT AMOUNT   (credit cards: amount owed)")
 
 
 def cmd_demo(conn, args):
@@ -289,6 +310,20 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("question", nargs="*")
     s.add_argument("--months", type=int, default=6)
     s.set_defaults(fn=cmd_ask)
+
+    s = sub.add_parser("ui", help="open the dashboard (net worth, analysis, chat) in your browser")
+    s.add_argument("--port", type=int, default=8765)
+    s.add_argument("--no-open", action="store_true", help="don't open a browser tab")
+    s.set_defaults(fn=cmd_ui)
+
+    s = sub.add_parser("balance", help="record an account's current balance (credit cards: amount owed)")
+    s.add_argument("account")
+    s.add_argument("amount", type=float)
+    s.add_argument("--date", help="yyyy-mm-dd (default today)")
+    s.set_defaults(fn=cmd_balance)
+
+    s = sub.add_parser("networth", help="net worth from balances and holdings")
+    s.set_defaults(fn=cmd_networth)
 
     s = sub.add_parser("demo", help="create a folder of fake sample data to try every command safely")
     s.add_argument("--dir", default="demo-data")

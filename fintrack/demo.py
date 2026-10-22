@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 import shutil
+from datetime import date, timedelta
 from pathlib import Path
 
 from .db import connect
 from .inbox import import_dir
+from .networth import compute, record_snapshot, set_balance
 from .paths import ROOT
 
 FIXTURES = ROOT / "tests" / "fixtures"
@@ -51,5 +53,19 @@ def build(dest: Path) -> Path:
     (dest / "me.md").write_text(DEMO_NOTES)
     conn = connect(dest / "finance.db")
     import_dir(conn, dest / "inbox", accounts["accounts"])
+    for name, amount in [("bofa-checking", 5600), ("demo-savings", 12500), ("venmo", 45.20),
+                         ("chase-sapphire", 1150.64), ("amex", 300), ("demo-checking", 1200)]:
+        set_balance(conn, name, amount)
+    # Fake history so the net worth chart has a shape; the newest point is computed from the data.
+    from . import portfolio as pf
+    config = pf.load_config(dest / "portfolio.json")
+    now = compute(conn, pf.analyze(pf.load_holdings(config, dest / "positions"), config))
+    today = date.today()
+    for i, back in enumerate((120, 90, 60, 30)):
+        f = 0.86 + 0.045 * i  # climbing toward today's value
+        record_snapshot(conn, {**now, "cash_cents": int(now["cash_cents"] * f), "investments_cents": int(now["investments_cents"] * (f - 0.04)),
+                               "debt_cents": int(now["debt_cents"] * (1.25 - 0.08 * i)), "accounts": [1]},
+                        date=(today - timedelta(days=back)).isoformat())
+    record_snapshot(conn, now)
     conn.close()
     return dest

@@ -10,10 +10,26 @@ git clone https://github.com/limiz6383/finance-tracker.git && cd finance-tracker
 git checkout claude/project-thread-s746yi
 python3 -m fintrack demo                 # builds demo-data/ from the synthetic test files
 export FINTRACK_DATA="$PWD/demo-data"    # this terminal now uses the fake data
-python3 -m fintrack report
-python3 -m fintrack ask "should I buy a $400 jacket?"   # needs Claude Code installed
+python3 -m fintrack ui                   # dashboard + chat in your browser
+python3 -m fintrack report               # or stay in the terminal
+python3 -m fintrack ask "should I buy a $400 jacket?"   # terminal chat; needs Claude Code installed
 unset FINTRACK_DATA                      # back to your real data/ folder
 ```
+
+## Dashboard
+
+```sh
+python3 -m fintrack ui        # opens http://localhost:8765
+```
+
+One page with your net worth, a computed analysis (savings rate, cash runway, categories running
+high, subscriptions, portfolio drift), income vs spending by month, spending by category with
+drill-down, and the chat box beside it. It runs only on your computer (127.0.0.1) and every request
+needs a one-time token that only that page has. Chat needs Claude Code installed.
+
+Net worth needs a balance for each account: use "Update balances" on the page, or
+`python3 -m fintrack balance bofa-checking 5600` (for a credit card, enter what you owe). SimpleFIN
+syncs fill balances in automatically. Investments come from your positions files when you have them.
 
 ## Using your own data
 

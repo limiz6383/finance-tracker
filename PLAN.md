@@ -79,6 +79,15 @@ Brings back the macro/news layer that the July review cut, at your request. It i
   of the chat. Raw transactions stay local unless the chat runs a fintrack command
   to look something up, and that output is sent too. Nothing personal is committed.
 
+## 5. Dashboard (built)
+
+`python3 -m fintrack ui` serves a local page (stdlib server on 127.0.0.1, no external scripts
+or fonts) with net worth, the computed analysis, charts, spending drill-down, investments vs
+targets, and the chat box. Net worth = cash + investments - debt from the latest balance per
+account; a daily snapshot builds the history line. The chat is the same Claude Code chat as
+`fintrack ask`, with the profile rebuilt each message. Security: Host check, per-run token on
+every API call, JSON-only POSTs, strict Content-Security-Policy.
+
 ## Privacy
 
 - `data/`, `private/`, `*.db`, `.env`, and bank export files are gitignored. Only

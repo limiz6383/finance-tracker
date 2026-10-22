@@ -60,6 +60,13 @@ CREATE TABLE IF NOT EXISTS balances (
     PRIMARY KEY (account_id, date)
 );
 
+CREATE TABLE IF NOT EXISTS snapshots (
+    date              TEXT PRIMARY KEY,
+    cash_cents        INTEGER NOT NULL,
+    investments_cents INTEGER NOT NULL,
+    debt_cents        INTEGER NOT NULL      -- positive = amount owed
+);
+
 CREATE TABLE IF NOT EXISTS category_rules (
     id       INTEGER PRIMARY KEY,
     pattern  TEXT NOT NULL,                  -- case-insensitive substring of description

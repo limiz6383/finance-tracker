@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fintrack</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #6f6d68;
+  --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,.10); --wash: rgba(11,11,11,.05);
+  --s1: #2a78d6; --s2: #eb6834; --good: #0ca30c; --warn: #fab219; --crit: #d03b3b; --good-text: #006300;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #a09e97;
+    --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,.10); --wash: rgba(255,255,255,.06);
+    --s1: #3987e5; --s2: #d95926; --good-text: #0ca30c;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+button, select, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+.wrap { max-width: 1480px; margin: 0 auto; padding: 16px; }
+header.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+header.top h1 { font-size: 18px; margin: 0 8px 0 0; letter-spacing: .2px; }
+.spacer { flex: 1; }
+.jump { text-decoration: none; }
+@media (min-width: 1100px) { .jump { display: none; } }
+.btn { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+.btn:hover { background: var(--wash); }
+.btn.primary { background: var(--s1); border-color: transparent; color: #fff; }
+.btn.small { padding: 3px 9px; font-size: 13px; }
+select.btn { padding-right: 6px; }
+.layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1100px) { .layout { grid-template-columns: minmax(0, 1fr) 400px; align-items: start; } }
+main { display: grid; gap: 16px; min-width: 0; transition: opacity .15s; }
+main.loading { opacity: .55; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px; min-width: 0; }
+.card h2 { font-size: 15px; margin: 0; }
+.card .head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.card .head .sub { color: var(--ink-2); font-size: 13px; }
+.grid2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+.kpis { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 760px) { .kpis { grid-template-columns: 1.6fr 1fr 1fr 1fr; } }
+.kpi { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+.kpi .lbl { color: var(--ink-2); font-size: 13px; }
+.kpi .val { font-size: 26px; font-weight: 600; margin: 2px 0; overflow-wrap: anywhere; }
+.kpi.hero { grid-column: 1 / -1; }
+@media (min-width: 760px) { .kpi.hero { grid-column: auto; } }
+.kpi.hero .val { font-size: 48px; line-height: 1.1; }
+.kpi .note { color: var(--ink-2); font-size: 13px; }
+.muted { color: var(--ink-2); }
+.empty { color: var(--ink-2); padding: 8px 0; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart svg text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.chart .axisline { stroke: var(--axis); stroke-width: 1; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--ring);
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); border-radius: 8px; padding: 8px 10px; font-size: 13px; min-width: 150px;
+  z-index: 5; display: none; }
+.tip .t { color: var(--ink-2); margin-bottom: 4px; }
+.tip .r span { white-space: nowrap; }
+.tip .r { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.tip .r b { font-weight: 600; }
+.tip .k { display: inline-block; width: 12px; height: 2px; border-radius: 1px; margin-right: 6px; vertical-align: middle; }
+.legend { display: flex; gap: 14px; margin-bottom: 8px; font-size: 13px; color: var(--ink-2); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+th { color: var(--ink-2); font-weight: 500; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tablewrap { max-height: 320px; overflow: auto; }
+.rows { display: grid; gap: 4px; }
+.row { display: grid; grid-template-columns: minmax(80px, 150px) 1fr auto; align-items: center; gap: 10px; width: 100%;
+  background: none; border: 0; border-radius: 6px; padding: 4px 6px; text-align: left; cursor: pointer; }
+.row:hover { background: var(--wash); }
+.row[aria-pressed="true"] { background: var(--wash); box-shadow: inset 0 0 0 1px var(--ring); }
+.row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .track { height: 12px; position: relative; }
+.row .bar { height: 12px; background: var(--s1); border-radius: 0 4px 4px 0; min-width: 2px; }
+.row .amt { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.row .amt span { color: var(--ink-2); margin-left: 6px; font-size: 12px; }
+.row.static { cursor: default; }
+.row.static:hover { background: none; }
+.target-tick { position: absolute; top: -3px; width: 2px; height: 18px; background: var(--ink); border-radius: 1px; }
+.insights { display: grid; gap: 10px; }
+.insight { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+.insight .tag { font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--ink-2); min-width: 74px; }
+.insight .tag .g { margin-right: 4px; }
+.insight .tag.good .g { color: var(--good); } .insight .tag.watch .g { color: var(--warn); } .insight .tag.note .g { color: var(--s1); }
+.insight .ttl { font-weight: 600; }
+.insight .det { color: var(--ink-2); font-size: 14px; }
+.flag { font-size: 12px; font-weight: 600; margin-left: 6px; }
+/* chat */
+aside.chat { display: flex; flex-direction: column; min-height: 420px; height: 70vh; }
+@media (min-width: 1100px) { aside.chat { position: sticky; top: 16px; height: calc(100vh - 32px); } }
+.chat .msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
+.msg { max-width: 92%; padding: 9px 12px; border-radius: 12px; overflow-wrap: anywhere; }
+.msg.user { align-self: flex-end; background: var(--s1); color: #fff; white-space: pre-wrap; }
+.msg.bot { align-self: flex-start; background: var(--wash); }
+.msg.err { align-self: flex-start; border: 1px solid var(--crit); }
+.msg p { margin: 0 0 6px; } .msg p:last-child { margin-bottom: 0; }
+.msg ul, .msg ol { margin: 4px 0 6px; padding-left: 20px; }
+.msg code { background: var(--wash); border-radius: 4px; padding: 0 4px; font-size: 13px; }
+.msg.user code { background: rgba(255,255,255,.2); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.chat form { display: flex; gap: 8px; align-items: flex-end; }
+.chat textarea { flex: 1; resize: none; min-height: 42px; max-height: 140px; background: var(--page); border: 1px solid var(--ring);
+  border-radius: 10px; padding: 9px 11px; }
+.foot { color: var(--ink-2); font-size: 12px; margin-top: 8px; }
+dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--ring); border-radius: 12px; padding: 18px; max-width: 460px; width: calc(100% - 32px); }
+dialog::backdrop { background: rgba(0,0,0,.4); }
+dialog label { display: grid; grid-template-columns: 1fr 140px; gap: 10px; align-items: center; margin: 8px 0; }
+dialog input { background: var(--page); border: 1px solid var(--ring); border-radius: 8px; padding: 6px 8px; width: 100%; }
+.dots::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+@keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+@media (prefers-reduced-motion: reduce) { .dots::after { animation: none; content: "..."; } main { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>fintrack</h1>
+    <label class="muted" for="month">Month</label>
+    <select id="month" class="btn"></select>
+    <button class="btn" id="refresh" type="button">Refresh</button>
+    <button class="btn" id="open-balances" type="button">Update balances</button>
+    <a class="btn jump" href="#chat">Ask</a>
+    <span class="spacer"></span>
+    <span class="muted" id="status"></span>
+  </header>
+
+  <div class="layout">
+    <main id="main" aria-busy="false">
+      <section class="kpis" id="kpis" aria-label="Net worth summary"></section>
+
+      <section class="card" id="card-networth">
+        <div class="head"><h2>Net worth over time</h2><span class="sub" id="nw-sub"></span><span class="spacer"></span>
+          <button class="btn small" data-table-toggle="networth" type="button" aria-pressed="false">Table</button></div>
+        <div id="nw-chart" class="chart"></div>
+      </section>
+
+      <section class="card" id="card-insights">
+        <div class="head"><h2>Analysis</h2><span class="sub">computed from your data</span><span class="spacer"></span>
+          <button class="btn small primary" id="deep-analysis" type="button">Ask Claude for a full analysis</button></div>
+        <div id="insights" class="insights"></div>
+      </section>
+
+      <section class="card" id="card-cashflow">
+        <div class="head"><h2>Income and spending</h2><span class="sub">transfers between your accounts excluded</span><span class="spacer"></span>
+          <button class="btn small" data-table-toggle="cashflow" type="button" aria-pressed="false">Table</button></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>Income</span><span><i style="background:var(--s2)"></i>Spending</span></div>
+        <div id="cf-chart" class="chart"></div>
+      </section>
+
+      <section class="card" id="card-categories">
+        <div class="head"><h2>Where the money went</h2><span class="sub" id="cat-sub"></span></div>
+        <div id="cats" class="rows"></div>
+        <div id="txns" style="margin-top:12px"></div>
+      </section>
+
+      <div class="grid2">
+        <section class="card"><div class="head"><h2>Recurring charges</h2><span class="sub" id="rec-sub"></span></div><div id="recurring"></div></section>
+        <section class="card"><div class="head"><h2>Top merchants</h2><span class="sub" id="mer-sub"></span></div><div id="merchants"></div></section>
+      </div>
+
+      <section class="card" id="card-portfolio">
+        <div class="head"><h2>Investments</h2><span class="sub" id="pf-sub"></span></div>
+        <div id="portfolio"></div>
+      </section>
+
+      <p class="foot">Informational only, not financial advice. Everything on this page is computed on your computer from your own data.</p>
+    </main>
+
+    <aside class="card chat" id="chat" aria-label="Chat">
+      <div class="head"><h2>Ask about your money</h2><span class="spacer"></span>
+        <button class="btn small" id="new-chat" type="button">New chat</button></div>
+      <div class="msgs" id="msgs" aria-live="polite">
+        <div class="msg bot"><p>I know your spending, balances and investments. Ask me whether to buy something, where your money is going, or how a plan would play out.</p></div>
+      </div>
+      <div class="chips" id="chips"></div>
+      <form id="chat-form">
+        <textarea id="chat-input" rows="1" placeholder="Should I buy a $400 jacket?" aria-label="Message"></textarea>
+        <button class="btn primary" id="send" type="submit">Send</button>
+      </form>
+      <div class="foot">Your message and a summary of your finances go to Anthropic through Claude Code to answer. Nothing else leaves this computer.</div>
+    </aside>
+  </div>
+</div>
+
+<dialog id="bal">
+  <form method="dialog" id="bal-form">
+    <h2 style="margin:0 0 4px;font-size:16px">Update balances</h2>
+    <p class="muted" style="margin:0 0 8px">Enter what each account holds today. For credit cards, enter what you owe. Leave blank to skip.</p>
+    <div id="bal-rows"></div>
+    <p class="muted" id="bal-note" style="margin:8px 0 0"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="btn" value="cancel" type="button" id="bal-cancel">Cancel</button>
+      <button class="btn primary" value="save" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+const TOKEN = "__TOKEN__";
+const state = { s: null, month: null, category: null, tables: {}, session: null, busy: false };
+
+/* ---------- helpers ---------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+  }
+  for (const kid of kids) if (kid != null) n.append(kid);
+  return n;
+}
+const NS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs, ...kids) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+  for (const kid of kids) if (kid != null) n.append(kid);
+  return n;
+}
+const f2 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const f0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const fc = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
+const usd = c => f2.format(c / 100), usd0 = c => f0.format(c / 100);
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const monthName = m => { const [y, mo] = m.split("-"); return `${["January","February","March","April","May","June","July","August","September","October","November","December"][+mo - 1]} ${y}`; };
+const dayLabel = d => { const dt = new Date(d + "T00:00:00"); return `${MON[dt.getMonth()]} ${dt.getDate()}`; };
+const pct = x => `${Math.round(x * 100)}%`;
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "X-Token": TOKEN, "Content-Type": "application/json", ...(opts.headers || {}) } });
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* non-JSON error */ }
+  if (!res.ok) throw new Error((data && data.error) || `Request failed (${res.status})`);
+  return data;
+}
+
+function niceTicks(min, max, n = 4) {
+  if (min === max) { min -= 1; max += 1; }
+  const raw = (max - min) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), norm = raw / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step, out = [];
+  for (let v = lo; v <= hi + step / 1e6; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+function topRounded(x, y, w, h, r) {  // bar anchored at the baseline (y + h), 4px-rounded data end
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h} V${y + r} a${r},${r} 0 0 1 ${r},${-r} h${w - 2 * r} a${r},${r} 0 0 1 ${r},${r} V${y + h} Z`;
+}
+
+function tooltip(host) {
+  const tip = el("div", { class: "tip", role: "status" });
+  host.append(tip);
+  return {
+    show(html, x, y) {
+      tip.replaceChildren(...html); tip.style.display = "block";
+      const w = tip.offsetWidth, hw = host.clientWidth;
+      tip.style.left = Math.max(0, Math.min(x + 14, hw - w)) + "px"; tip.style.top = Math.max(0, y - 10) + "px";
+    },
+    hide() { tip.style.display = "none"; },
+  };
+}
+function tipRow(label, value, color) {
+  return el("div", { class: "r" },
+    el("span", {}, color ? el("span", { class: "k", style: `background:${color}` }) : null, label),
+    el("b", { text: value }));
+}
+function dataTable(cols, rows) {
+  return el("div", { class: "tablewrap" }, el("table", {},
+    el("thead", {}, el("tr", {}, ...cols.map((c, i) => el("th", { class: i ? "num" : "", text: c })))),
+    el("tbody", {}, ...rows.map(r => el("tr", {}, ...r.map((c, i) => el("td", { class: i ? "num" : "", text: c })))))));
+}
+
+/* ---------- charts ---------- */
+function lineChart(host, pts, aria) {
+  host.replaceChildren();
+  const W = Math.max(300, host.clientWidth), H = 240, m = { l: 62, r: 16, t: 12, b: 28 };
+  const ys = pts.map(p => p.y);
+  const ticks = niceTicks(Math.min(...ys), Math.max(...ys), 4);
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  const X = t => m.l + (t1 === t0 ? .5 : (t - t0) / (t1 - t0)) * (W - m.l - m.r);
+  const Y = v => m.t + (1 - (v - y0) / (y1 - y0)) * (H - m.t - m.b);
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": aria, tabindex: "0" });
+  ticks.forEach(v => {
+    svg.append(sv("line", { class: v === y0 ? "axisline" : "gridline", x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }));
+    svg.append(sv("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end" }, document.createTextNode(fc.format(v))));
+  });
+  [0, Math.floor((pts.length - 1) / 2), pts.length - 1].filter((v, i, a) => a.indexOf(v) === i).forEach((i, k, a) => {
+    svg.append(sv("text", { x: X(pts[i].t), y: H - 8, "text-anchor": k === 0 ? "start" : k === a.length - 1 ? "end" : "middle" },
+      document.createTextNode(dayLabel(pts[i].date))));
+  });
+  svg.append(sv("path", { d: pts.map((p, i) => `${i ? "L" : "M"}${X(p.t)},${Y(p.y)}`).join(" "), fill: "none",
+    stroke: "var(--s1)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  const last = pts[pts.length - 1];
+  svg.append(sv("circle", { cx: X(last.t), cy: Y(last.y), r: 4, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2 }));
+  const cross = sv("line", { y1: m.t, y2: H - m.b, stroke: "var(--axis)", "stroke-width": 1, style: "display:none" });
+  const dot = sv("circle", { r: 4, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2, style: "display:none" });
+  svg.append(cross, dot);
+  host.append(svg);
+  const tip = tooltip(host);
+  function at(i) {
+    const p = pts[i], x = X(p.t);
+    cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.style.display = "";
+    dot.setAttribute("cx", x); dot.setAttribute("cy", Y(p.y)); dot.style.display = "";
+    tip.show([el("div", { class: "t", text: dayLabel(p.date) }), tipRow("Net worth", usd0(p.y * 100), "var(--s1)"),
+      ...(p.extra || [])], x, Y(p.y));
+    svg.dataset.i = i;
+  }
+  const clear = () => { cross.style.display = "none"; dot.style.display = "none"; tip.hide(); };
+  svg.addEventListener("pointermove", e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * (W / r.width);
+    let best = 0; pts.forEach((p, i) => { if (Math.abs(X(p.t) - x) < Math.abs(X(pts[best].t) - x)) best = i; }); at(best);
+  });
+  svg.addEventListener("pointerleave", clear);
+  svg.addEventListener("blur", clear);
+  svg.addEventListener("keydown", e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const i = Math.max(0, Math.min(pts.length - 1, (+svg.dataset.i >= 0 ? +svg.dataset.i : pts.length - 1) + (e.key === "ArrowRight" ? 1 : -1)));
+    at(i);
+  });
+}
+
+function barChart(host, months, aria) {
+  host.replaceChildren();
+  const W = Math.max(300, host.clientWidth), H = 240, m = { l: 62, r: 10, t: 12, b: 28 };
+  const maxV = Math.max(1, ...months.flatMap(f => [f.income, f.spending])) / 100;
+  const ticks = niceTicks(0, maxV, 4), top = ticks[ticks.length - 1];
+  const Y = v => m.t + (1 - v / top) * (H - m.t - m.b), base = Y(0);
+  const band = (W - m.l - m.r) / months.length, bw = Math.max(4, Math.min(22, band * .34));
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": aria });
+  ticks.forEach(v => {
+    svg.append(sv("line", { class: v === 0 ? "axisline" : "gridline", x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }));
+    svg.append(sv("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end" }, document.createTextNode(fc.format(v))));
+  });
+  const tip = tooltip(host);
+  months.forEach((f, i) => {
+    const cx = m.l + band * i + band / 2;
+    const bars = [[f.income, "var(--s1)", cx - bw - 1], [f.spending, "var(--s2)", cx + 1]].map(([v, color, x]) => {
+      const h = Math.max(0, base - Y(Math.max(0, v) / 100));
+      return h > 0 ? sv("path", { d: topRounded(x, base - h, bw, h, 4), fill: color }) : null;
+    });
+    const g = sv("g", {}, ...bars);
+    svg.append(g);
+    if (months.length <= 8 || i % 2 === months.length % 2 || band >= 34)
+      svg.append(sv("text", { x: cx, y: H - 8, "text-anchor": "middle" }, document.createTextNode(MON[+f.month.slice(5) - 1])));
+    const hit = sv("rect", { x: m.l + band * i, y: m.t, width: band, height: H - m.t - m.b, fill: "transparent", tabindex: "0",
+      "aria-label": `${monthName(f.month)}: income ${usd0(f.income)}, spending ${usd0(f.spending)}` });
+    const show = () => {
+      g.style.opacity = ".78";
+      tip.show([el("div", { class: "t", text: monthName(f.month) }), tipRow("Income", usd0(f.income), "var(--s1)"),
+        tipRow("Spending", usd0(f.spending), "var(--s2)"), tipRow("Kept", usd0(f.net)),
+        ...(f.savings_rate != null ? [tipRow("Savings rate", pct(f.savings_rate))] : [])], cx, Y(Math.max(f.income, f.spending) / 100));
+    };
+    const hide = () => { g.style.opacity = ""; tip.hide(); };
+    hit.addEventListener("pointerenter", show); hit.addEventListener("pointermove", show);
+    hit.addEventListener("pointerleave", hide); hit.addEventListener("focus", show); hit.addEventListener("blur", hide);
+    svg.append(hit);
+  });
+  host.append(svg);
+}
+
+/* ---------- render ---------- */
+function renderKpis(s) {
+  const n = s.networth, h = s.net_worth_history, k = $("#kpis");
+  const known = n.accounts.length > 0 || n.investments_cents > 0;
+  let note = "Add balances to see this";
+  if (known && h.length >= 2) {
+    const d = n.net_worth_cents - h[0].net_worth_cents;
+    note = `${d >= 0 ? "▲ Up" : "▼ Down"} ${usd0(Math.abs(d))} since ${dayLabel(h[0].date)}`;
+  } else if (known) note = "History builds up as you refresh each day";
+  const tile = (cls, label, value, sub) => el("div", { class: "kpi " + cls }, el("div", { class: "lbl", text: label }),
+    el("div", { class: "val", text: value }), el("div", { class: "note", text: sub }));
+  const invSub = { positions: "from your positions files", balances: "from account balances", none: "add positions files" }[n.investments_source];
+  k.replaceChildren(
+    tile("hero", "Net worth", known ? usd0(n.net_worth_cents) : "—", note),
+    tile("", "Cash and savings", usd0(n.cash_cents), `${n.accounts.filter(a => a.kind === "checking" || a.kind === "savings").length} accounts`),
+    tile("", "Investments", usd0(n.investments_cents), invSub),
+    tile("", "Debt", usd0(n.debt_cents), n.debt_cents ? "owed on cards" : "none recorded"));
+}
+
+function renderNetWorth(s) {
+  const host = $("#nw-chart"), h = s.net_worth_history, box = $("#card-networth");
+  box.querySelectorAll(".tablewrap").forEach(t => t.remove());
+  $("#nw-sub").textContent = h.length ? `${h.length} daily snapshot${h.length === 1 ? "" : "s"}` : "";
+  if (state.tables.networth && h.length) {
+    host.replaceChildren(dataTable(["Date", "Net worth", "Cash", "Investments", "Debt"],
+      h.slice().reverse().map(r => [r.date, usd0(r.net_worth_cents), usd0(r.cash_cents), usd0(r.investments_cents), usd0(r.debt_cents)])));
+    return;
+  }
+  if (h.length < 2) {
+    host.replaceChildren(el("p", { class: "empty", text: h.length
+      ? "One snapshot so far. The line appears after a second day: open this page or run the weekly refresh again later."
+      : "Set your account balances (top right) and add positions files to start tracking net worth." }));
+    return;
+  }
+  const pts = h.map(r => ({ date: r.date, t: +new Date(r.date + "T00:00:00"), y: r.net_worth_cents / 100,
+    extra: [tipRow("Cash", usd0(r.cash_cents)), tipRow("Investments", usd0(r.investments_cents)), tipRow("Debt", usd0(r.debt_cents))] }));
+  lineChart(host, pts, `Net worth from ${dayLabel(h[0].date)} to ${dayLabel(h[h.length - 1].date)}, now ${usd0(h[h.length - 1].net_worth_cents)}`);
+}
+
+function renderInsights(s) {
+  const glyph = { good: ["✓", "Good"], watch: ["▲", "Heads up"], note: ["●", "Note"] };
+  $("#insights").replaceChildren(...s.insights.map(i => el("div", { class: "insight" },
+    el("div", { class: "tag " + i.level }, el("span", { class: "g", text: glyph[i.level][0] }), glyph[i.level][1]),
+    el("div", {}, el("div", { class: "ttl", text: i.title }), el("div", { class: "det", text: i.detail })))));
+}
+
+function renderCashflow(s) {
+  const host = $("#cf-chart"), f = s.cashflow;
+  if (!f.length) { host.replaceChildren(el("p", { class: "empty", text: "No transactions yet." })); return; }
+  if (state.tables.cashflow) {
+    host.replaceChildren(dataTable(["Month", "Income", "Spending", "Kept", "Savings rate"],
+      f.slice().reverse().map(r => [r.month, usd0(r.income), usd0(r.spending), usd0(r.net), r.savings_rate == null ? "—" : pct(r.savings_rate)])));
+    return;
+  }
+  barChart(host, f, `Income and spending for the last ${f.length} months`);
+}
+
+function renderCategories(s) {
+  const box = $("#cats"), cats = s.categories;
+  $("#cat-sub").textContent = s.month ? monthName(s.month) : "";
+  if (!cats.length) { box.replaceChildren(el("p", { class: "empty", text: "Nothing spent in this month yet." })); $("#txns").replaceChildren(); return; }
+  const max = Math.max(1, ...cats.map(c => c.cents));
+  box.replaceChildren(...cats.map(c => {
+    const row = el("button", { class: "row", type: "button", "aria-pressed": String(state.category === c.category) },
+      el("span", { class: "name", text: c.category }),
+      el("span", { class: "track" }, el("div", { class: "bar", style: `width:${Math.max(0, c.cents) / max * 100}%` })),
+      el("span", { class: "amt" }, usd0(c.cents), el("span", { text: pct(c.share) })));
+    row.addEventListener("click", () => { state.category = state.category === c.category ? null : c.category; renderCategories(s); loadTxns(); });
+    return row;
+  }));
+  if (!state.category) $("#txns").replaceChildren(el("p", { class: "muted", style: "margin:0", text: "Click a category to see its transactions." }));
+}
+async function loadTxns() {
+  const host = $("#txns");
+  if (!state.category) return;
+  try {
+    const rows = await api(`/api/transactions?month=${encodeURIComponent(state.s.month)}&category=${encodeURIComponent(state.category)}`);
+    host.replaceChildren(el("h3", { style: "font-size:14px;margin:0 0 6px", text: `${state.category}, ${monthName(state.s.month)}` }),
+      rows.length ? dataTable(["Date", "Amount", "Description", "Account"], rows.map(r => [r.date, usd(r.amount_cents), r.description, r.account]))
+        : el("p", { class: "empty", text: "No transactions." }));
+    host.querySelectorAll("td:nth-child(3), td:nth-child(4), th:nth-child(3), th:nth-child(4)").forEach(c => c.classList.remove("num"));
+  } catch (e) { host.replaceChildren(el("p", { class: "empty", text: e.message })); }
+}
+
+function renderRecurring(s) {
+  const r = s.recurring, host = $("#recurring");
+  $("#rec-sub").textContent = r.length ? `about ${usd0(r.reduce((a, x) => a + x.annual_cents, 0))} a year` : "";
+  host.replaceChildren(r.length ? dataTable(["Merchant", "Each", "Every", "Per year"],
+    r.slice(0, 12).map(x => [x.merchant.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()), usd(x.typical_cents), `~${x.cadence_days}d`, usd0(x.annual_cents)]))
+    : el("p", { class: "empty", text: "None detected yet. It needs at least 3 regular charges from a merchant." }));
+}
+function renderMerchants(s) {
+  const m = s.top_merchants, host = $("#merchants");
+  $("#mer-sub").textContent = s.month ? monthName(s.month) : "";
+  host.replaceChildren(m.length ? dataTable(["Merchant", "Spent", "Times"], m.map(x => [x.merchant.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()), usd0(x.cents), String(x.count)]))
+    : el("p", { class: "empty", text: "No spending this month." }));
+}
+
+function renderPortfolio(s) {
+  const p = s.portfolio, host = $("#portfolio");
+  $("#pf-sub").textContent = p.total_cents ? usd0(p.total_cents) + " total" : "";
+  if (!p.positions.length) {
+    host.replaceChildren(el("p", { class: "empty", text: "No holdings yet. Download a positions CSV from Fidelity or Schwab into data/positions/ and copy portfolio.example.json to data/portfolio.json." }));
+    return;
+  }
+  const kids = [];
+  if (p.target_drift.length) {
+    kids.push(el("h3", { style: "font-size:14px;margin:0 0 6px", text: "Against your targets" }));
+    const max = Math.max(50, ...p.target_drift.flatMap(d => [d.actual_pct, d.target_pct]));
+    const rows = p.target_drift.map(d => {
+      const out = p.outside_band.includes(d.symbol);
+      const track = el("span", { class: "track" }, el("div", { class: "bar", style: `width:${d.actual_pct / max * 100}%` }),
+        el("span", { class: "target-tick", style: `left:calc(${d.target_pct / max * 100}% - 1px)`, title: `target ${d.target_pct}%` }));
+      return el("div", { class: "row static" }, el("span", { class: "name", text: d.symbol }), track,
+        el("span", { class: "amt" }, `${d.actual_pct}%`, el("span", { text: `target ${d.target_pct}%` }),
+          out ? el("span", { class: "flag", style: "color:var(--ink)", text: "▲ outside band" }) : null));
+    });
+    kids.push(el("div", { class: "rows" }, ...rows),
+      el("p", { class: "muted", style: "margin:6px 0 14px;font-size:13px", text: `Tick = target. Band is +/-${p.rebalance_band_pp} points. Measured on ${usd0(p.targets_total_cents)}.` }));
+  }
+  kids.push(el("h3", { style: "font-size:14px;margin:0 0 6px", text: "By asset class" }));
+  const maxc = Math.max(1, ...p.by_asset_class.map(c => c.value_cents));
+  kids.push(el("div", { class: "rows" }, ...p.by_asset_class.map(c => el("div", { class: "row static" }, el("span", { class: "name", text: c.asset_class }),
+    el("span", { class: "track" }, el("div", { class: "bar", style: `width:${c.value_cents / maxc * 100}%` })),
+    el("span", { class: "amt" }, usd0(c.value_cents), el("span", { text: `${c.weight_pct}%` }))))));
+  if (p.policy) kids.push(el("p", { class: "muted", style: "margin:12px 0 0;font-size:13px", text: "Your policy: " + p.policy }));
+  host.replaceChildren(...kids);
+}
+
+function render() {
+  const s = state.s;
+  const sel = $("#month");
+  sel.replaceChildren(...s.months_available.slice().reverse().map(m => el("option", { value: m, text: monthName(m) })));
+  if (s.month) sel.value = s.month;
+  renderKpis(s); renderNetWorth(s); renderInsights(s); renderCashflow(s); renderCategories(s);
+  renderRecurring(s); renderMerchants(s); renderPortfolio(s);
+  document.querySelectorAll("[data-table-toggle]").forEach(b => b.setAttribute("aria-pressed", String(!!state.tables[b.dataset.tableToggle])));
+  if (state.category) loadTxns();
+}
+
+async function load(month) {
+  const main = $("#main");
+  main.classList.add("loading"); main.setAttribute("aria-busy", "true");
+  try {
+    state.s = await api("/api/summary" + (month ? `?month=${encodeURIComponent(month)}` : ""));
+    state.category = null;
+    render();
+    $("#status").textContent = "";
+  } catch (e) { $("#status").textContent = e.message; }
+  finally { main.classList.remove("loading"); main.setAttribute("aria-busy", "false"); }
+}
+
+/* ---------- events ---------- */
+$("#month").addEventListener("change", e => load(e.target.value));
+$("#refresh").addEventListener("click", () => load($("#month").value));
+document.querySelectorAll("[data-table-toggle]").forEach(b => b.addEventListener("click", () => {
+  const k = b.dataset.tableToggle; state.tables[k] = !state.tables[k];
+  b.setAttribute("aria-pressed", String(!!state.tables[k]));
+  if (k === "networth") renderNetWorth(state.s); else renderCashflow(state.s);
+}));
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (state.s) { renderNetWorth(state.s); renderCashflow(state.s); } }, 120); });
+
+/* balances dialog */
+const dlg = $("#bal");
+$("#open-balances").addEventListener("click", () => {
+  const accts = state.s ? state.s.all_accounts : [];
+  $("#bal-rows").replaceChildren(...(accts.length ? accts : []).map(a => el("label", {},
+    el("span", {}, a.name, el("span", { class: "muted", text: `  ${a.kind}${a.balance_cents != null ? ", now " + usd(a.balance_cents) : ""}` })),
+    el("input", { type: "number", step: "0.01", name: a.name, placeholder: a.kind === "credit" ? "amount owed" : "balance", "aria-label": a.name }))));
+  $("#bal-note").textContent = accts.length ? "" : "Import some transactions first so your accounts exist here.";
+  dlg.showModal();
+});
+$("#bal-cancel").addEventListener("click", () => dlg.close());
+$("#bal-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const inputs = [...dlg.querySelectorAll("input")].filter(i => i.value !== "");
+  try {
+    for (const i of inputs) await api("/api/balance", { method: "POST", body: JSON.stringify({ account: i.name, amount: +i.value }) });
+    dlg.close(); await load($("#month").value);
+  } catch (err) { $("#bal-note").textContent = err.message; }
+});
+
+/* chat */
+const msgs = $("#msgs"), input = $("#chat-input");
+function renderMarkdown(into, text) {
+  const inline = (parent, t) => {
+    let last = 0;
+    for (const m of t.matchAll(/\*\*[^*]+\*\*|`[^`]+`/g)) {
+      if (m.index > last) parent.append(t.slice(last, m.index));
+      parent.append(m[0][0] === "*" ? el("strong", { text: m[0].slice(2, -2) }) : el("code", { text: m[0].slice(1, -1) }));
+      last = m.index + m[0].length;
+    }
+    if (last < t.length) parent.append(t.slice(last));
+  };
+  let list = null, para = null;
+  for (const line of text.split("\n")) {
+    const li = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+    if (li) {
+      para = null;
+      if (!list) { list = el(/^\s*\d/.test(line) ? "ol" : "ul"); into.append(list); }
+      const item = el("li"); inline(item, li[1]); list.append(item);
+    } else if (line.trim() === "") { list = null; para = null; }
+    else { list = null; if (!para) { para = el("p"); into.append(para); } else para.append(el("br")); inline(para, line.replace(/^#+\s*/, "")); }
+  }
+}
+function addMsg(kind, text) {
+  const m = el("div", { class: "msg " + kind });
+  if (kind === "bot") renderMarkdown(m, text); else m.textContent = text;
+  msgs.append(m); msgs.scrollTop = msgs.scrollHeight; return m;
+}
+async function send(text) {
+  text = text.trim();
+  if (!text || state.busy) return;
+  state.busy = true; $("#send").disabled = true;
+  addMsg("user", text); input.value = ""; autosize();
+  const wait = el("div", { class: "msg bot" }, el("span", { class: "dots", text: "Thinking" }));
+  msgs.append(wait); msgs.scrollTop = msgs.scrollHeight;
+  try {
+    const r = await api("/api/chat", { method: "POST", body: JSON.stringify({ message: text, session_id: state.session }) });
+    state.session = r.session_id || state.session;
+    wait.remove(); addMsg("bot", r.reply || "(no answer)");
+  } catch (e) { wait.remove(); addMsg("err", e.message); }
+  finally { state.busy = false; $("#send").disabled = false; input.focus(); }
+}
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(140, input.scrollHeight) + "px"; }
+$("#chat-form").addEventListener("submit", e => { e.preventDefault(); send(input.value); });
+input.addEventListener("input", autosize);
+input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(input.value); } });
+$("#new-chat").addEventListener("click", () => {
+  state.session = null;
+  msgs.replaceChildren(el("div", { class: "msg bot" }, el("p", { text: "New chat. What would you like to know?" })));
+});
+$("#deep-analysis").addEventListener("click", () => {
+  $("#chat").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  send("Give me a full analysis of my finances: what my spending habits say about my lifestyle, where I could improve, how my net worth and investments are doing, and what to focus on next.");
+});
+const CHIPS = ["Where is my money going?", "Where can I cut back?", "Am I on track for my goals?", "Can I afford a $400 purchase?"];
+$("#chips").replaceChildren(...CHIPS.map(c => el("button", { class: "btn small", type: "button", text: c, onclick: () => send(c) })));
+
+load();
+</script>
+</body>
+</html>
