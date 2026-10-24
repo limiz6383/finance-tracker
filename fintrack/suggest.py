@@ -13,13 +13,7 @@ import sqlite3
 import subprocess
 
 from . import chat
-
-CATEGORIES = [
-    "Groceries", "Dining", "Coffee", "Food delivery", "Rent", "Utilities", "Phone", "Insurance", "Transit",
-    "Rideshare", "Gas", "Auto", "Travel", "Subscriptions", "Entertainment", "Shopping", "Home", "Personal",
-    "Health", "Fitness", "Pets", "Education", "Gifts", "Services", "Fees", "Cash", "Zelle", "Transfer",
-    "Income", "Interest", "Tax refund",
-]
+from .categorize import CATEGORIES
 
 PROMPT = """You label merchants from a person's bank statements with a spending category.
 Allowed categories: {cats}.

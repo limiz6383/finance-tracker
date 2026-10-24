@@ -298,6 +298,34 @@ def cmd_set_category(conn, args):
     conn.commit()
 
 
+def cmd_categorize(conn, args):
+    """Ask which category each unknown merchant belongs in; the answer sticks for that merchant."""
+    from .dashboard import category_choices, needs_category
+    todo = needs_category(conn, limit=args.limit)
+    if not todo:
+        print("Nothing needs a category.")
+        return 0
+    choices = category_choices(conn)
+    for i, c in enumerate(choices, 1):
+        print(f"{i:>3}. {c}", end="   " if i % 4 else "\n")
+    print("\nFor each merchant: type a number or a new category name, Enter to skip, q to stop.\n")
+    for m in todo:
+        print(f"{m['merchant']}   ({m['n']}x, {money(m['total_cents'])})   e.g. {m['example']}")
+        try:
+            answer = input("  category> ").strip()
+        except EOFError:
+            break
+        if answer.lower() == "q":
+            break
+        if not answer:
+            continue
+        category = choices[int(answer) - 1] if answer.isdigit() and 0 < int(answer) <= len(choices) else answer[:40]
+        n = cz.remember_merchant(conn, m["merchant"], category)
+        conn.commit()
+        print(f"  -> {category} ({n} transactions)")
+    return 0
+
+
 def cmd_categorize_ai(conn, args):
     from . import suggest
     try:
@@ -430,6 +458,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("category")
     s.add_argument("--only-this", action="store_true", help="don't apply to the merchant's other transactions")
     s.set_defaults(fn=cmd_set_category)
+
+    s = sub.add_parser("categorize", help="answer which category each unknown merchant belongs in")
+    s.add_argument("--limit", type=int, default=25, help="how many merchants to ask about (biggest first)")
+    s.set_defaults(fn=cmd_categorize)
 
     s = sub.add_parser("categorize-ai", help="ask Claude Code to suggest categories for uncategorized merchants")
     s.add_argument("--limit", type=int, default=60, help="how many merchants (biggest spend first)")

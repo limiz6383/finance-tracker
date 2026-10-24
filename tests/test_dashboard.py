@@ -169,6 +169,21 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.calls[-1], ("should I buy it?", "prev"))
         self.assertEqual(self.call("/api/chat", {"message": "   "})[0], 400)
 
+    def test_unknown_merchants_are_listed_and_categorizing_applies_to_all(self):
+        code, s = self.call("/api/summary")
+        self.assertEqual(code, 200)
+        names = [m["merchant"] for m in s["needs_category"]]
+        self.assertTrue(names)
+        self.assertIn("Dining", s["category_choices"])
+        merchant = names[0]
+        self.assertEqual(self.call("/api/categorize", {"merchant": "NOT A MERCHANT", "category": "Dining"})[0], 400)
+        self.assertEqual(self.call("/api/categorize", {"merchant": merchant, "category": ""})[0], 400)
+        self.assertEqual(self.call("/api/categorize", {"merchant": merchant, "category": "Hobbies"})[0], 200)
+        _, after = self.call("/api/summary")
+        self.assertNotIn(merchant, [m["merchant"] for m in after["needs_category"]])
+        self.assertIn("Hobbies", after["category_choices"])
+        self.assertEqual(self.call("/api/categorize", {"merchant": merchant, "category": "Hobbies"}, token=False)[0], 401)
+
     def test_transactions_and_unknown_routes(self):
         code, rows = self.call("/api/transactions?month=2026-10&category=Dining")
         self.assertEqual((code, len(rows)), (200, 1))

@@ -10,6 +10,13 @@ import re
 import sqlite3
 from typing import Optional
 
+CATEGORIES = [
+    "Groceries", "Dining", "Coffee", "Food delivery", "Rent", "Utilities", "Phone", "Insurance", "Transit",
+    "Rideshare", "Gas", "Auto", "Travel", "Subscriptions", "Entertainment", "Shopping", "Home", "Personal",
+    "Health", "Fitness", "Pets", "Education", "Gifts", "Services", "Fees", "Cash", "Zelle", "Transfer",
+    "Income", "Interest", "Tax refund",
+]
+
 TRANSFER = "Transfer"
 INCOME = "Income"
 

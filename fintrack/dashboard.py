@@ -9,6 +9,7 @@ from datetime import date
 from . import analysis as an
 from . import networth as nw
 from . import portfolio as pf
+from .categorize import CATEGORIES
 
 money = an.fmt_money
 
@@ -106,6 +107,20 @@ def insights(conn: sqlite3.Connection, s: dict) -> list:
     return out
 
 
+def needs_category(conn: sqlite3.Connection, limit: int = 8) -> list:
+    """Merchants with no category yet, biggest first, so the page can ask which category they belong in."""
+    rows = conn.execute("""SELECT t.merchant, COUNT(*) AS n, SUM(t.amount_cents) AS total_cents, MIN(t.description) AS example
+                           FROM transactions t JOIN accounts a ON a.id = t.account_id
+                           WHERE t.category IS NULL AND a.kind NOT IN ('brokerage', 'retirement')
+                           GROUP BY t.merchant ORDER BY ABS(SUM(t.amount_cents)) DESC LIMIT ?""", (limit,))
+    return [dict(r) for r in rows]
+
+
+def category_choices(conn: sqlite3.Connection) -> list:
+    used = [r[0] for r in conn.execute("SELECT DISTINCT category FROM transactions WHERE category IS NOT NULL")]
+    return sorted(set(CATEGORIES) | set(used))
+
+
 def summary(conn: sqlite3.Connection, month: str | None = None, months: int = 12) -> dict:
     available = _months_with_data(conn)
     latest = available[-1] if available else None
@@ -134,6 +149,8 @@ def summary(conn: sqlite3.Connection, month: str | None = None, months: int = 12
     known = {a["account"]: a["balance_cents"] for a in net["accounts"]}
     for a in s["all_accounts"]:
         a["balance_cents"] = known.get(a["name"])
+    s["needs_category"] = needs_category(conn)
+    s["category_choices"] = category_choices(conn)
     s["insights"] = insights(conn, s)
     return s
 

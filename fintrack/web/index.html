@@ -77,6 +77,10 @@ th { color: var(--ink-2); font-weight: 500; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tablewrap { max-height: 320px; overflow: auto; }
 .rows { display: grid; gap: 4px; }
+.need { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--grid); }
+.need:first-child { border-top: 0; }
+.need-name { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.need .det { color: var(--muted); font-size: 13px; }
 .row { display: grid; grid-template-columns: minmax(80px, 150px) 1fr auto; align-items: center; gap: 10px; width: 100%;
   background: none; border: 0; border-radius: 6px; padding: 4px 6px; text-align: left; cursor: pointer; }
 .row:hover { background: var(--wash); }
@@ -150,6 +154,11 @@ dialog input { background: var(--page); border: 1px solid var(--ring); border-ra
         <div class="head"><h2>Analysis</h2><span class="sub">computed from your data</span><span class="spacer"></span>
           <button class="btn small primary" id="deep-analysis" type="button">Ask Claude for a full analysis</button></div>
         <div id="insights" class="insights"></div>
+      </section>
+
+      <section class="card" id="card-needs" hidden>
+        <div class="head"><h2>Needs your category</h2><span class="sub" id="needs-sub"></span></div>
+        <div id="needs" class="rows"></div>
       </section>
 
       <section class="card" id="card-cashflow">
@@ -419,6 +428,31 @@ function renderInsights(s) {
     el("div", {}, el("div", { class: "ttl", text: i.title }), el("div", { class: "det", text: i.detail })))));
 }
 
+function renderNeeds(s) {
+  const list = s.needs_category || [];
+  $("#card-needs").hidden = !list.length;
+  if (!list.length) return;
+  $("#needs-sub").textContent = "pick one and it applies to every charge from that merchant, now and later";
+  $("#needs").replaceChildren(...list.map(m => {
+    const pick = el("select", { class: "btn", "aria-label": "Category for " + m.merchant },
+      el("option", { value: "", text: "Choose…" }),
+      ...s.category_choices.map(c => el("option", { value: c, text: c })));
+    const save = el("button", { class: "btn small primary", type: "button", text: "Save" });
+    save.addEventListener("click", async () => {
+      if (!pick.value) { pick.focus(); return; }
+      save.disabled = true;
+      try {
+        await api("/api/categorize", { method: "POST", body: JSON.stringify({ merchant: m.merchant, category: pick.value }) });
+        await load($("#month").value);
+      } catch (e) { $("#status").textContent = e.message; save.disabled = false; }
+    });
+    return el("div", { class: "need" },
+      el("div", { class: "need-name" }, el("div", { class: "ttl", text: m.merchant }),
+        el("div", { class: "det", text: `${m.n} ${m.n === 1 ? "charge" : "charges"}, ${usd(m.total_cents)} total. e.g. ${m.example}` })),
+      pick, save);
+  }));
+}
+
 function renderCashflow(s) {
   const host = $("#cf-chart"), f = s.cashflow;
   if (!f.length) { host.replaceChildren(el("p", { class: "empty", text: "No transactions yet." })); return; }
@@ -507,7 +541,7 @@ function render() {
   const sel = $("#month");
   sel.replaceChildren(...s.months_available.slice().reverse().map(m => el("option", { value: m, text: monthName(m) })));
   if (s.month) sel.value = s.month;
-  renderKpis(s); renderNetWorth(s); renderInsights(s); renderCashflow(s); renderCategories(s);
+  renderKpis(s); renderNetWorth(s); renderInsights(s); renderNeeds(s); renderCashflow(s); renderCategories(s);
   renderRecurring(s); renderMerchants(s); renderPortfolio(s);
   document.querySelectorAll("[data-table-toggle]").forEach(b => b.setAttribute("aria-pressed", String(!!state.tables[b.dataset.tableToggle])));
   if (state.category) loadTxns();

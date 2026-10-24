@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from . import categorize as cz
 from . import chat, dashboard
 from . import networth as nw
 from .db import connect
@@ -112,6 +113,14 @@ def make_server(db_path=None, port: int = 8765, ask=chat.ask) -> ThreadingHTTPSe
                         return self._json(400, {"error": str(e)})
                     nw.record_snapshot(conn)
                     return self._json(200, {"ok": True, "date": when})
+                if self.path == "/api/categorize":
+                    merchant, category = str(body.get("merchant", "")), str(body.get("category", "")).strip()
+                    known = conn.execute("SELECT 1 FROM transactions WHERE merchant = ?", (merchant,)).fetchone()
+                    if not known or not category or len(category) > 40:
+                        return self._json(400, {"error": "unknown merchant or bad category"})
+                    changed = cz.remember_merchant(conn, merchant, category)
+                    conn.commit()
+                    return self._json(200, {"ok": True, "changed": changed})
                 if self.path == "/api/chat":
                     message = str(body.get("message", "")).strip()
                     if not message:
