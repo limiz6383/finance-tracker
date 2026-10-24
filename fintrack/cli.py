@@ -274,7 +274,7 @@ def cmd_set_category(conn, args):
 def cmd_categorize_ai(conn, args):
     from . import suggest
     try:
-        picks = suggest.suggest(conn, limit=args.limit)
+        picks = suggest.suggest(conn, limit=args.limit, web=not args.no_web)
     except suggest.SuggestError as e:
         print(e, file=sys.stderr)
         return 1
@@ -402,6 +402,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("categorize-ai", help="ask Claude Code to suggest categories for uncategorized merchants")
     s.add_argument("--limit", type=int, default=60, help="how many merchants (biggest spend first)")
     s.add_argument("--apply", action="store_true", help="save the suggestions (default: just show them)")
+    s.add_argument("--no-web", action="store_true", help="don't let Claude search the web for unfamiliar merchant names")
     s.set_defaults(fn=cmd_categorize_ai)
     return p
 

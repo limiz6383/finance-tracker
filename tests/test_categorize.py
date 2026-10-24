@@ -44,9 +44,18 @@ class RuleTests(unittest.TestCase):
             "ONLINE PAYMENT THANK YOU": "Transfer",
             "COSTCO MEMBERSHIP": "Groceries",  # specific merchant beats the generic MEMBERSHIP word
             "CORNER MARKET": "Groceries",
+            "FID BKG SVC LLC MONEYLINE": "Transfer",
+            "Fid Bkg Svc Llc": "Transfer",
+            "Tst San Ho Won": "Dining",
+            "Aplpay Nijiya Marketsan Francisco": "Groceries",
         }
         for desc, want in cases.items():
             self.assertEqual(self.cat(desc), want, desc)
+
+
+class MerchantTests(unittest.TestCase):
+    def test_wallet_prefix_is_dropped_from_merchant(self):
+        self.assertEqual(cz.normalize_merchant("APLPAY NIJIYA MARKET SAN FRANCISCO"), "NIJIYA MARKET SAN FRANCISCO")
 
 
 class MemoryTests(unittest.TestCase):

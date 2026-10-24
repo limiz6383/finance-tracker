@@ -51,7 +51,8 @@ python3 -m fintrack categorize-ai             # asks Claude Code to suggest cate
 ```
 
 `categorize-ai` sends only merchant names, counts, totals and one example description each (no dates or
-account names) and shows its suggestions before anything is saved.
+account names), lets Claude search the web for names it doesn't recognize (`--no-web` turns that off),
+and shows its suggestions before anything is saved.
 
 ## Weekly refresh
 

@@ -25,9 +25,10 @@ PROMPT = """You label merchants from a person's bank statements with a spending 
 Allowed categories: {cats}.
 Use "Transfer" for money moving between the person's own accounts or paying their own credit card, and
 "Income" only for pay from an employer. Only pick a category you are reasonably sure of; for anything you
-cannot tell from the name, use "Other" rather than guessing. Reply with ONLY a JSON array, no prose:
+cannot tell from the name{web}, use "Other" rather than guessing. Reply with ONLY a JSON array, no prose:
 [{{"merchant": "<exactly as given>", "category": "<one allowed category or Other>"}}]
 
+Names are as banks print them: prefixes like TST*, SQ *, APLPAY and city names run into the merchant.
 Merchants (name | times seen | total in dollars, negative = spent | one example description):
 {lines}
 """
@@ -44,15 +45,20 @@ def uncategorized(conn: sqlite3.Connection, limit: int) -> list:
     return [dict(r) for r in rows]
 
 
-def suggest(conn: sqlite3.Connection, limit: int = 60, timeout: int = 300) -> list:
+WEB_HINT = (" (search the web for the merchant name, with the city if one is shown, before deciding; "
+            "send nothing but that name to search)")
+
+
+def suggest(conn: sqlite3.Connection, limit: int = 60, timeout: int = 300, web: bool = True) -> list:
     items = uncategorized(conn, limit)
     if not items:
         return []
     lines = "\n".join(f"{i['merchant']} | {i['n']} | {i['total'] / 100:.2f} | {i['example']}" for i in items)
-    prompt = PROMPT.format(cats=", ".join(CATEGORIES), lines=lines)
+    prompt = PROMPT.format(cats=", ".join(CATEGORIES), lines=lines, web=WEB_HINT if web else "")
     try:
         cmd = [chat.claude_path(), "-p", "--output-format", "json",
-               "--disallowedTools", "Bash", "Read", "Write", "Edit", "WebFetch", "WebSearch"]
+               "--disallowedTools", "Bash", "Read", "Write", "Edit"] + (
+                   ["--allowedTools", "WebSearch", "WebFetch"] if web else ["WebFetch", "WebSearch"])
         proc = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout,
                               cwd=str(chat.ROOT), env={**os.environ, "NO_COLOR": "1"})
     except chat.ChatError as e:

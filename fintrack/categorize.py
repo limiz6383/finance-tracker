@@ -97,6 +97,7 @@ MORE_RULES = [
     ("ZELLE", "Zelle", 45), ("TRANSFER TO", TRANSFER, 25), ("TRANSFER FROM", TRANSFER, 25),
     ("TRSF", TRANSFER, 25), ("CRCARDPMT", TRANSFER, 10), ("CARDMEMBER SERV", TRANSFER, 10),
     ("MOBILE PAYMENT", TRANSFER, 10), ("ONLINE PAYMENT", TRANSFER, 12), ("WIRE TRANSFER", TRANSFER, 25),
+    ("FID BKG SVC", TRANSFER, 25), ("FIDELITY BKG", TRANSFER, 25), ("SCHWAB BROKERAGE", TRANSFER, 25),
     ("MONEYLINE", TRANSFER, 25), ("REINVESTMENT", TRANSFER, 25), ("YOU BOUGHT", TRANSFER, 25),
     ("YOU SOLD", TRANSFER, 25), ("CONTRIBUTION", TRANSFER, 25),
     # Housing, bills, insurance
@@ -113,9 +114,10 @@ MORE_RULES = [
     ("RESTAURANT", "Dining", 90), ("CAFE", "Coffee", 90), ("COFFEE", "Coffee", 85), ("BAKERY", "Dining", 90),
     ("GRILL", "Dining", 90), ("KITCHEN", "Dining", 92), ("SUSHI", "Dining", 90), ("RAMEN", "Dining", 90),
     ("BBQ", "Dining", 90), ("BISTRO", "Dining", 90), ("TAVERN", "Dining", 90), ("BAR & GRILL", "Dining", 85),
-    ("BREWING", "Dining", 90), ("TST*", "Dining", 95), ("DUNKIN", "Coffee", 50), ("PEET", "Coffee", 50),
+    ("BREWING", "Dining", 90), ("TST*", "Dining", 95), ("TST", "Dining", 95), ("TOAST", "Dining", 95), ("DUNKIN", "Coffee", 50), ("PEET", "Coffee", 50),
     ("PHILZ", "Coffee", 50), ("INSTACART", "Groceries", 50), ("KROGER", "Groceries", 50),
-    ("ALDI", "Groceries", 50), ("PUBLIX", "Groceries", 50), ("H MART", "Groceries", 50),
+    ("ALDI", "Groceries", 50), ("PUBLIX", "Groceries", 50), ("H MART", "Groceries", 50), ("NIJIYA", "Groceries", 50), ("MITSUWA", "Groceries", 50),
+    ("99 RANCH", "Groceries", 50), ("WEEE", "Groceries", 50), ("TARGET", "Shopping", 70),
     ("SPROUTS", "Groceries", 50), ("MARKET", "Groceries", 95), ("GROCERY", "Groceries", 90),
     ("SUPERMARKET", "Groceries", 90), ("BJS WHOLESALE", "Groceries", 50), ("WEGMANS", "Groceries", 50),
     ("SEAMLESS", "Food delivery", 50), ("CAVIAR", "Food delivery", 50), ("GOPUFF", "Food delivery", 50),
@@ -186,7 +188,7 @@ BANK_CATEGORY_MAP = {
 }
 
 _NOISE = re.compile(
-    r"(\bSQ \*|\bTST\* |\bPAYPAL \*|\bPP\*|\bSP \*|#\d+|\b\d{4,}\b|\bX{2,}\d*|"
+    r"(\bSQ \*|\bTST\* |\bPAYPAL \*|\bPP\*|\bSP \*|\bAPLPAY\b|\bAPPLE PAY\b|\bGOOGLE PAY\b|#\d+|\b\d{4,}\b|\bX{2,}\d*|"
     r"\b[A-Z]{2} \d{5}\b|\bPOS\b|\bDEBIT\b|\bPURCHASE\b|\bCARD\b|\bRECURRING\b)",
     re.I,
 )
