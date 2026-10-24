@@ -36,7 +36,11 @@ def cmd_import_dir(conn, args):
 
 def cmd_simplefin_claim(conn, args):
     from . import simplefin
-    path = simplefin.claim(args.token)
+    try:
+        path = simplefin.claim(args.token)
+    except (simplefin.ClaimError, ValueError) as e:
+        print(e, file=sys.stderr)
+        return 1
     print(f"Saved SimpleFIN access to {path} (private, gitignored). Next: python3 -m fintrack sync")
 
 
@@ -372,7 +376,6 @@ def main(argv=None) -> int:
         return 0
     conn = connect(args.db)
     try:
-        args.fn(conn, args)
+        return args.fn(conn, args) or 0
     finally:
         conn.close()
-    return 0

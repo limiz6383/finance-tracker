@@ -12,6 +12,7 @@ import json
 import os
 import sqlite3
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -22,15 +23,30 @@ from .importers import ParsedTx, dedupe_keys
 from .paths import DATA
 
 ACCESS_FILE = DATA / "simplefin.url"
+USER_AGENT = "fintrack/0.1 (+https://github.com/limiz6383/finance-tracker)"  # urllib's default UA is often blocked with a 403
+
+
+class ClaimError(Exception):
+    pass
 
 
 def claim(setup_token: str, access_file: Path = ACCESS_FILE) -> Path:
     claim_url = base64.b64decode(setup_token.strip()).decode()
     if not claim_url.startswith("https://"):
         raise ValueError("setup token didn't decode to an https URL; copy it again from SimpleFIN Bridge")
-    req = urllib.request.Request(claim_url, data=b"", method="POST")
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        access_url = resp.read().decode().strip()
+    req = urllib.request.Request(claim_url, data=b"", method="POST", headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            access_url = resp.read().decode().strip()
+    except urllib.error.HTTPError as e:
+        if e.code in (403, 404):
+            raise ClaimError(
+                f"SimpleFIN refused the token (HTTP {e.code}). A setup token works once: if it was used before "
+                "(even by a failed attempt that got through) or was copied incompletely, create a new one on "
+                "SimpleFIN Bridge and run simplefin-claim again.") from None
+        raise ClaimError(f"SimpleFIN claim failed (HTTP {e.code}).") from None
+    except urllib.error.URLError as e:
+        raise ClaimError(f"Could not reach SimpleFIN: {e.reason}") from None
     access_file.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(str(access_file), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
@@ -53,7 +69,7 @@ def fetch(url: str, days: int = 30) -> dict:
     netloc = parts.hostname + (f":{parts.port}" if parts.port else "")
     base = urllib.parse.urlunsplit((parts.scheme, netloc, parts.path.rstrip("/"), "", ""))
     query = urllib.parse.urlencode({"start-date": int(time.time()) - days * 86400})
-    req = urllib.request.Request(f"{base}/accounts?{query}")
+    req = urllib.request.Request(f"{base}/accounts?{query}", headers={"User-Agent": USER_AGENT})
     creds = f"{urllib.parse.unquote(parts.username or '')}:{urllib.parse.unquote(parts.password or '')}"
     req.add_header("Authorization", "Basic " + base64.b64encode(creds.encode()).decode())
     with urllib.request.urlopen(req, timeout=60) as resp:

@@ -165,6 +165,23 @@ class SimpleFINTests(unittest.TestCase):
         self.assertEqual([tuple(r) for r in rows], [(-1549, "Subscriptions"), (30000, "Transfer")])
         self.assertEqual(bal, -12345)
 
+    def test_claim_sends_user_agent_and_explains_403(self):
+        import base64, tempfile, urllib.error
+        from unittest import mock
+        from fintrack import simplefin
+        token = base64.b64encode(b"https://bridge.example/claim/abc").decode()
+        seen = []
+
+        def refuse(req, timeout=None):
+            seen.append(req)
+            raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, None)
+
+        with tempfile.TemporaryDirectory() as d, mock.patch("urllib.request.urlopen", refuse):
+            with self.assertRaises(simplefin.ClaimError) as cm:
+                simplefin.claim(token, Path(d) / "simplefin.url")
+        self.assertIn("create a new one", str(cm.exception))
+        self.assertTrue(seen[0].get_header("User-agent").startswith("fintrack/"))
+
     def test_claim_writes_private_file_and_fetch_sends_basic_auth(self):
         import base64, tempfile
         from unittest import mock
