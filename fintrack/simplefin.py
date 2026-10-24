@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import sqlite3
 import time
 import urllib.error
@@ -84,6 +85,80 @@ def match_account(sf_account: dict, accounts: list) -> dict | None:
         if needles and all(n.lower() in label for n in needles):
             return acct
     return None
+
+
+ORG_ALIASES = {"american express": "amex", "bank of america": "bofa", "charles schwab": "schwab",
+               "fidelity": "fidelity", "chase": "chase", "bilt": "bilt", "venmo": "venmo"}
+
+
+def _sf_label(sf: dict) -> str:
+    return f"{(sf.get('org') or {}).get('name', '')} {sf.get('name', '')}".strip().lower()
+
+
+def _last_digits(sf: dict) -> str | None:
+    found = re.findall(r"\((\d{3,5})\)|\.\.\.(\d{3,5})|\b(\d{4,5})\b", sf.get("name", ""))
+    for groups in found[::-1]:  # the account number is usually at the end of the name
+        for g in groups:
+            if g:
+                return g
+    return None
+
+
+def guess_kind(sf: dict) -> str:
+    label = _sf_label(sf)
+    if any(w in label for w in ("401", "403(b)", " ira", "roth", "retirement", "pension")):
+        return "retirement"
+    if "savings" in label or "high yield" in label or "money market" in label:
+        return "savings"
+    if any(w in label for w in ("credit", " card", "sapphire", "freedom", "blue cash", "platinum", "visa", "mastercard")):
+        return "credit"
+    if any(w in label for w in ("brokerage", "individual", "espp", "investment", "schwab", "fidelity", "vanguard",
+                                "robinhood", "etrade", "e*trade")):
+        return "brokerage"
+    return "checking"
+
+
+def build_account_map(payload: dict, existing: list) -> tuple:
+    """Return (new account list, [(sf label, our name, 'kept' | 'new')]).
+
+    Each SimpleFIN account gets its own entry matched by bank word + last digits, so two accounts at one
+    bank can't be mixed up. An existing entry is reused (keeping its file-routing settings) only if it
+    matched that account and has the same kind; entries matching no SimpleFIN account (Venmo, a card
+    without SimpleFIN) are kept as they are.
+    """
+    entries = [dict(e) for e in existing]
+    used = set()
+    report = []
+    names = {e["name"] for e in entries}
+    for sf in payload.get("accounts", []):
+        org = ((sf.get("org") or {}).get("name") or "").lower()
+        kind = guess_kind(sf)
+        digits = _last_digits(sf)
+        needles = [org.split()[0] if org else "", digits or (sf.get("name") or "").lower()]
+        needles = [n for n in needles if n]
+        label = f"{(sf.get('org') or {}).get('name', '?')} / {sf.get('name', '?')}"
+        entry = next((e for i, e in enumerate(entries)
+                      if i not in used and e.get("simplefin") and e.get("kind") == kind
+                      and e["simplefin"][0].lower() in _sf_label(sf)), None)
+        if entry is not None:
+            used.add(next(i for i, e in enumerate(entries) if e is entry))
+            entry["simplefin"] = needles
+            report.append((label, entry["name"], "kept"))
+            continue
+        alias = next((a for key, a in ORG_ALIASES.items() if key in org), (org.split() or ["acct"])[0])
+        name = "-".join(x for x in (alias, kind, digits) if x)
+        while name in names:
+            name += "-x"
+        names.add(name)
+        new = {"name": name, "kind": kind, "simplefin": needles}
+        entries.append(new)
+        used.add(len(entries) - 1)
+        report.append((label, name, "new"))
+    # entries that matched nothing here lose their broad SimpleFIN needles so they can't capture the wrong account
+    for i, e in enumerate(entries):
+        if i not in used and e.get("simplefin") and any(match_account(sf, [e]) for sf in payload.get("accounts", [])):
+            e.pop("simplefin")
+    return entries, report
 
 
 def sync(conn: sqlite3.Connection, payload: dict, accounts: list) -> list:

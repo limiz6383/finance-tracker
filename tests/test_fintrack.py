@@ -165,6 +165,38 @@ class SimpleFINTests(unittest.TestCase):
         self.assertEqual([tuple(r) for r in rows], [(-1549, "Subscriptions"), (30000, "Transfer")])
         self.assertEqual(bal, -12345)
 
+    def test_account_map_separates_accounts_at_one_bank(self):
+        from fintrack import simplefin
+        sf = lambda org, name: {"org": {"name": org}, "name": name}
+        payload = {"accounts": [
+            sf("Bank of America", "Adv Plus Banking- 5765 (5765)"),
+            sf("American Express", "High Yield Savings Account (1113)"),
+            sf("American Express", "Blue Cash Everyday\u00ae (2008)"),
+            sf("Fidelity Investments", "Individual (4318)"),
+            sf("Fidelity Investments", "ACTIVISION BLIZZARD 401(K) PLAN (1039)"),
+            sf("Charles Schwab US", "Roth Contributory IRA ...654"),
+        ]}
+        existing = [
+            {"name": "bofa-checking", "kind": "checking", "match": ["*bofa*"], "simplefin": ["bank of america", "checking"]},
+            {"name": "amex", "kind": "credit", "format": "amex", "simplefin": ["american express"]},
+            {"name": "fidelity", "kind": "retirement", "format": "fidelity", "simplefin": ["fidelity"]},
+            {"name": "venmo", "kind": "checking", "format": "venmo"},
+        ]
+        entries, report = simplefin.build_account_map(payload, existing)
+        names = {e["name"] for e in entries}
+        self.assertEqual(len(names), len(entries))
+        # every account now maps to exactly one entry, and to a different one from its neighbours
+        mapped = [simplefin.match_account(a, entries)["name"] for a in payload["accounts"]]
+        self.assertEqual(len(set(mapped)), len(payload["accounts"]))
+        self.assertEqual(mapped[0], "bofa-checking")
+        self.assertEqual(mapped[2], "amex")                    # the card keeps its old entry
+        self.assertEqual(mapped[4], "fidelity")                # the 401(k) keeps it; Individual is new
+        kinds = {e["name"]: e["kind"] for e in entries}
+        self.assertEqual(kinds[mapped[1]], "savings")
+        self.assertEqual(kinds[mapped[3]], "brokerage")
+        self.assertEqual(kinds[mapped[5]], "retirement")
+        self.assertIn("venmo", names)                          # entries without SimpleFIN are kept
+
     def test_claim_sends_user_agent_and_explains_403(self):
         import base64, tempfile, urllib.error
         from unittest import mock

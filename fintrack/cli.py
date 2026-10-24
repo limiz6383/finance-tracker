@@ -66,6 +66,33 @@ def cmd_sync(conn, args):
     networth.record_snapshot(conn)
 
 
+def cmd_simplefin_map(conn, args):
+    """Match every SimpleFIN account to a name in data/accounts.json, adding what's missing."""
+    import json
+    from . import simplefin
+    from .inbox import DEFAULT_ACCOUNTS
+    path = Path(args.accounts) if args.accounts else DEFAULT_ACCOUNTS
+    try:
+        url = simplefin.access_url()
+    except FileNotFoundError as e:
+        print(e, file=sys.stderr)
+        return 1
+    existing = json.loads(path.read_text())["accounts"] if path.exists() else []
+    payload = simplefin.fetch(url, days=1)
+    entries, report = simplefin.build_account_map(payload, existing)
+    for label, name, state in report:
+        print(f"  {label}  ->  {name}  ({'existing entry' if state == 'kept' else 'new entry'})")
+    if not args.write:
+        print(f"\nNothing changed yet. Save this map to {path} with: python3 -m fintrack simplefin-map --write")
+        return 0
+    if path.exists():
+        path.with_suffix(".json.bak").write_text(path.read_text())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"accounts": entries}, indent=2) + "\n")
+    print(f"\nSaved {path} (old copy kept as accounts.json.bak). Next: python3 -m fintrack sync")
+    return 0
+
+
 def cmd_weekly(conn, args):
     """Sync (if set up), import the inbox (if present), then print the latest report."""
     from . import simplefin
@@ -322,6 +349,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--days", type=int, default=30)
     s.add_argument("--accounts", default=None, help="account map JSON (default data/accounts.json)")
     s.set_defaults(fn=cmd_sync)
+
+    s = sub.add_parser("simplefin-map", help="map every SimpleFIN account to a name in data/accounts.json")
+    s.add_argument("--accounts", default=None, help="account map JSON (default data/accounts.json)")
+    s.add_argument("--write", action="store_true", help="save the map (default: just show it)")
+    s.set_defaults(fn=cmd_simplefin_map)
 
     s = sub.add_parser("weekly", help="sync + import the inbox + summary; what the weekly job runs")
     s.add_argument("--days", type=int, default=30)
