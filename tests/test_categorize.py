@@ -41,6 +41,10 @@ class RuleTests(unittest.TestCase):
             "ANNUAL FEE": "Fees",
             "FOREIGN TRANSACTION FEE": "Fees",
             "Zelle payment to Sam": "Zelle",
+            "AMERICAN EXPRESS ACH PMT": "Transfer",
+            "AMEX EPAYMENT ACH PMT": "Transfer",
+            "CHASE CREDIT CRD AUTOPAY": "Transfer",
+            "BANK OF AMERICA CREDIT CARD Bill Payment": "Transfer",
             "ONLINE PAYMENT THANK YOU": "Transfer",
             "COSTCO MEMBERSHIP": "Groceries",  # specific merchant beats the generic MEMBERSHIP word
             "CORNER MARKET": "Groceries",
