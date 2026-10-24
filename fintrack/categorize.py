@@ -64,7 +64,7 @@ DEFAULT_RULES = [
     ("SHELL OIL", "Gas", 50),
     ("CHEVRON", "Gas", 50),
     # Travel
-    ("UNITED", "Travel", 60),
+    ("UNITED AIRLINES", "Travel", 50),
     ("DELTA AIR", "Travel", 50),
     ("ALASKA AIR", "Travel", 50),
     ("AIRBNB", "Travel", 50),
@@ -83,6 +83,78 @@ DEFAULT_RULES = [
     # Health
     ("CVS", "Health", 60),
     ("WALGREENS", "Health", 60),
+]
+
+
+# Added to the list above: more merchants, plus generic words at low priority (90) that only
+# catch what no specific rule did. Bank-supplied categories still apply when nothing here matches.
+MORE_RULES = [
+    # Income and money in
+    ("DES:PAYROLL", INCOME, 10), ("PAYROLL", INCOME, 10), ("SALARY", INCOME, 10), ("GUSTO", INCOME, 20),
+    ("ADP", INCOME, 40), ("PAYCHEX", INCOME, 20), ("TAX REFUND", "Tax refund", 10), ("STATE TAX REFUND", "Tax refund", 10),
+    ("INTEREST EARNED", "Interest", 10), ("INTEREST CHARGE", "Fees", 10), ("APY EARNED", "Interest", 10),
+    # Moves between your own accounts
+    ("ZELLE", "Zelle", 45), ("TRANSFER TO", TRANSFER, 25), ("TRANSFER FROM", TRANSFER, 25),
+    ("TRSF", TRANSFER, 25), ("CRCARDPMT", TRANSFER, 10), ("CARDMEMBER SERV", TRANSFER, 10),
+    ("MOBILE PAYMENT", TRANSFER, 10), ("ONLINE PAYMENT", TRANSFER, 12), ("WIRE TRANSFER", TRANSFER, 25),
+    ("MONEYLINE", TRANSFER, 25), ("REINVESTMENT", TRANSFER, 25), ("YOU BOUGHT", TRANSFER, 25),
+    ("YOU SOLD", TRANSFER, 25), ("CONTRIBUTION", TRANSFER, 25),
+    # Housing, bills, insurance
+    ("MORTGAGE", "Rent", 55), ("CON EDISON", "Utilities", 50), ("CONED", "Utilities", 50),
+    ("NATIONAL GRID", "Utilities", 50), ("SPECTRUM", "Utilities", 50), ("WATER", "Utilities", 85),
+    ("ELECTRIC", "Utilities", 85), ("GAS & ELECTRIC", "Utilities", 50), ("INTERNET", "Utilities", 85),
+    ("GEICO", "Insurance", 50), ("STATE FARM", "Insurance", 50), ("PROGRESSIVE", "Insurance", 50),
+    ("ALLSTATE", "Insurance", 50), ("LEMONADE", "Insurance", 50), ("INSURANCE", "Insurance", 85),
+    ("INSURANC", "Insurance", 90), ("GOOGLE FI", "Phone", 50), ("MINT MOBILE", "Phone", 50),
+    # Food and drink
+    ("CHIPOTLE", "Dining", 50), ("MCDONALD", "Dining", 50), ("SHAKE SHACK", "Dining", 50),
+    ("PANERA", "Dining", 50), ("SWEETGREEN", "Dining", 50), ("CHICK-FIL-A", "Dining", 50),
+    ("TACO BELL", "Dining", 50), ("DOMINO", "Dining", 50), ("PIZZA", "Dining", 90),
+    ("RESTAURANT", "Dining", 90), ("CAFE", "Coffee", 90), ("COFFEE", "Coffee", 85), ("BAKERY", "Dining", 90),
+    ("GRILL", "Dining", 90), ("KITCHEN", "Dining", 92), ("SUSHI", "Dining", 90), ("RAMEN", "Dining", 90),
+    ("BBQ", "Dining", 90), ("BISTRO", "Dining", 90), ("TAVERN", "Dining", 90), ("BAR & GRILL", "Dining", 85),
+    ("BREWING", "Dining", 90), ("TST*", "Dining", 95), ("DUNKIN", "Coffee", 50), ("PEET", "Coffee", 50),
+    ("PHILZ", "Coffee", 50), ("INSTACART", "Groceries", 50), ("KROGER", "Groceries", 50),
+    ("ALDI", "Groceries", 50), ("PUBLIX", "Groceries", 50), ("H MART", "Groceries", 50),
+    ("SPROUTS", "Groceries", 50), ("MARKET", "Groceries", 95), ("GROCERY", "Groceries", 90),
+    ("SUPERMARKET", "Groceries", 90), ("BJS WHOLESALE", "Groceries", 50), ("WEGMANS", "Groceries", 50),
+    ("SEAMLESS", "Food delivery", 50), ("CAVIAR", "Food delivery", 50), ("GOPUFF", "Food delivery", 50),
+    # Transport and travel
+    ("SUNPASS", "Transit", 50), ("EZPASS", "Transit", 50), ("E-ZPASS", "Transit", 50), ("MTA", "Transit", 60),
+    ("PARKING", "Transit", 85), ("PARKMOBILE", "Transit", 50), ("TOLL", "Transit", 85),
+    ("EXXON", "Gas", 50), ("MOBIL", "Gas", 60), ("BP#", "Gas", 50), ("76 -", "Gas", 60), ("SUNOCO", "Gas", 50),
+    ("COSTCO GAS", "Gas", 40), ("SOUTHWEST", "Travel", 50), ("JETBLUE", "Travel", 50), ("AMERICAN AIRLINES", "Travel", 50),
+    ("EXPEDIA", "Travel", 50), ("BOOKING.COM", "Travel", 50), ("HOTEL", "Travel", 90), ("HERTZ", "Travel", 50),
+    ("AVIS", "Travel", 50), ("AMTRAK", "Travel", 50), ("AIRLINES", "Travel", 90),
+    # Subscriptions and entertainment
+    ("HULU", "Subscriptions", 50), ("DISNEY PLUS", "Subscriptions", 50), ("HBO", "Subscriptions", 50),
+    ("PEACOCK", "Subscriptions", 50), ("PARAMOUNT", "Subscriptions", 50), ("ICLOUD", "Subscriptions", 50),
+    ("GOOGLE ONE", "Subscriptions", 50), ("GOOGLE *YOUTUBE", "Subscriptions", 50), ("DROPBOX", "Subscriptions", 50),
+    ("ADOBE", "Subscriptions", 50), ("MICROSOFT*", "Subscriptions", 60), ("NYTIMES", "Subscriptions", 50),
+    ("SUBSTACK", "Subscriptions", 50), ("PATREON", "Subscriptions", 50), ("MEMBERSHIP", "Subscriptions", 90),
+    ("AMC", "Entertainment", 60), ("CINEMARK", "Entertainment", 50), ("TICKETMASTER", "Entertainment", 50),
+    ("STUBHUB", "Entertainment", 50), ("LIVE NATION", "Entertainment", 50), ("STEAM", "Entertainment", 60),
+    ("PLAYSTATION", "Entertainment", 50), ("NINTENDO", "Entertainment", 50), ("XBOX", "Entertainment", 50),
+    ("AUDIBLE", "Subscriptions", 50), ("KINDLE", "Entertainment", 60),
+    # Shopping, home, personal
+    ("WALMART", "Shopping", 60), ("BEST BUY", "Shopping", 60), ("HOME DEPOT", "Home", 60), ("LOWES", "Home", 60),
+    ("IKEA", "Home", 50), ("WAYFAIR", "Home", 50), ("ETSY", "Shopping", 60), ("EBAY", "Shopping", 60),
+    ("NORDSTROM", "Shopping", 60), ("MACYS", "Shopping", 60), ("UNIQLO", "Shopping", 50), ("ZARA", "Shopping", 50),
+    ("H&M", "Shopping", 50), ("NIKE", "Shopping", 50), ("LULULEMON", "Shopping", 50), ("SEPHORA", "Personal", 50),
+    ("ULTA", "Personal", 50), ("SALON", "Personal", 90), ("BARBER", "Personal", 90), ("SPA", "Personal", 95),
+    ("APPLE STORE", "Shopping", 50), ("APPLE.COM", "Shopping", 60), ("PETCO", "Pets", 50), ("PETSMART", "Pets", 50),
+    ("CHEWY", "Pets", 50), ("VET", "Pets", 95),
+    # Health and fitness
+    ("PLANET FITNESS", "Fitness", 50), ("EQUINOX", "Fitness", 50), ("PELOTON", "Fitness", 50), ("CLASSPASS", "Fitness", 50),
+    ("GYM", "Fitness", 90), ("FITNESS", "Fitness", 90), ("YOGA", "Fitness", 90), ("PHARMACY", "Health", 85),
+    ("DENTAL", "Health", 85), ("DENTIST", "Health", 85), ("MEDICAL", "Health", 85), ("HOSPITAL", "Health", 85),
+    ("CLINIC", "Health", 90), ("LABCORP", "Health", 50), ("QUEST DIAG", "Health", 50), ("ONE MEDICAL", "Health", 50),
+    # Fees, education, giving
+    ("ANNUAL FEE", "Fees", 20), ("FOREIGN TRANSACTION", "Fees", 20), ("LATE FEE", "Fees", 20), ("OVERDRAFT", "Fees", 20),
+    ("MONTHLY SERVICE FEE", "Fees", 20), ("ATM FEE", "Fees", 20), ("TUITION", "Education", 50), ("UDEMY", "Education", 50),
+    ("COURSERA", "Education", 50), ("DONATION", "Gifts", 85), ("CHARITY", "Gifts", 85), ("GOFUNDME", "Gifts", 50),
+    ("USPS", "Services", 60), ("UPS STORE", "Services", 60), ("FEDEX", "Services", 60), ("ATM WITHDRAWAL", "Cash", 40),
+    ("CASH WITHDRAWAL", "Cash", 40),
 ]
 
 # Map the category column that some exports (e.g. Chase cards) include onto ours.
@@ -134,13 +206,21 @@ def normalize_merchant(description: str) -> str:
 def seed_default_rules(conn: sqlite3.Connection) -> None:
     conn.executemany(
         "INSERT OR IGNORE INTO category_rules(pattern, category, priority) VALUES (?, ?, ?)",
-        DEFAULT_RULES,
+        DEFAULT_RULES + MORE_RULES,
     )
 
 
-def load_rules(conn: sqlite3.Connection) -> list:
-    return [(_rule_regex(r["pattern"]), r["category"]) for r in
-            conn.execute("SELECT pattern, category FROM category_rules ORDER BY priority, length(pattern) DESC")]
+class Rules(list):
+    """Compiled (regex, category) rules plus per-merchant answers you gave, which win over rules."""
+    memory: dict = {}
+
+
+def load_rules(conn: sqlite3.Connection) -> Rules:
+    rules = Rules((_rule_regex(r["pattern"]), r["category"]) for r in
+                  conn.execute("SELECT pattern, category FROM category_rules ORDER BY priority, length(pattern) DESC"))
+    rules.memory = {r["merchant"]: r["category"] for r in
+                    conn.execute("SELECT merchant, category FROM merchant_categories")}
+    return rules
 
 
 def _rule_regex(pattern: str):
@@ -151,6 +231,11 @@ def _rule_regex(pattern: str):
 def categorize(description: str, bank_category: Optional[str], rules: list) -> tuple:
     """Returns (category, source) or (None, None)."""
     d = description.upper()
+    remembered = getattr(rules, "memory", None)
+    if remembered:
+        category = remembered.get(normalize_merchant(description))
+        if category:
+            return category, "memory"
     for regex, category in rules:
         if regex.search(d):
             return category, "rule"
@@ -167,6 +252,7 @@ def recategorize(conn: sqlite3.Connection, include_manual: bool = False) -> int:
     """Re-apply rules to every transaction. Manual categories are kept unless asked."""
     rules = load_rules(conn)
     where = "" if include_manual else "WHERE category_source IS NULL OR category_source != 'manual'"
+    # Rows set by hand keep their category; everything else follows the latest rules and merchant memory.
     changed = 0
     for row in conn.execute(f"SELECT id, description, bank_category, category FROM transactions {where}").fetchall():
         cat, src = categorize(row["description"], row["bank_category"], rules)
@@ -175,3 +261,10 @@ def recategorize(conn: sqlite3.Connection, include_manual: bool = False) -> int:
                          (cat, src, row["id"]))
             changed += 1
     return changed
+
+
+def remember_merchant(conn: sqlite3.Connection, merchant: str, category: str, source: str = "manual") -> int:
+    """Use `category` for every transaction from this merchant, now and in future imports."""
+    conn.execute("INSERT OR REPLACE INTO merchant_categories(merchant, category, source) VALUES (?, ?, ?)",
+                 (merchant, category, source))
+    return recategorize(conn)

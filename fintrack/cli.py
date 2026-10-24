@@ -60,6 +60,8 @@ def cmd_sync(conn, args):
             print(f"SKIPPED {label}: add a 'simplefin' entry for it in your account map")
         else:
             print(f"{label} -> {name}: {added} added, {skipped} already present")
+    cz.recategorize(conn)  # newly added default rules also apply to what's already in the ledger
+    conn.commit()
     from . import networth
     networth.record_snapshot(conn)
 
@@ -254,10 +256,42 @@ def cmd_rule(conn, args):
 
 
 def cmd_set_category(conn, args):
-    n = conn.execute("UPDATE transactions SET category = ?, category_source = 'manual' WHERE id = ?",
-                     (args.category, args.id)).rowcount
+    row = conn.execute("SELECT merchant FROM transactions WHERE id = ?", (args.id,)).fetchone()
+    if not row:
+        print("No transaction with that id.")
+        return
+    conn.execute("UPDATE transactions SET category = ?, category_source = 'manual' WHERE id = ?",
+                 (args.category, args.id))
+    if args.only_this:
+        print("Updated this transaction only.")
+    else:
+        n = cz.remember_merchant(conn, row["merchant"], args.category)
+        print(f"Updated. Every {row['merchant']} transaction, including future ones, is now {args.category} "
+              f"({n} others changed). Use --only-this to skip that.")
     conn.commit()
-    print("Updated." if n else "No transaction with that id.")
+
+
+def cmd_categorize_ai(conn, args):
+    from . import suggest
+    try:
+        picks = suggest.suggest(conn, limit=args.limit)
+    except suggest.SuggestError as e:
+        print(e, file=sys.stderr)
+        return 1
+    if not picks:
+        print("Nothing uncategorized.")
+        return 0
+    for p in picks:
+        print(f"  {p['merchant']:<32} -> {p['category']:<16} ({p['n']}x, {money(p['total_cents'])})")
+    if not args.apply:
+        print("\nThese are suggestions only. Apply them with: python3 -m fintrack categorize-ai --apply")
+        return 0
+    changed = 0
+    for p in picks:
+        changed += cz.remember_merchant(conn, p["merchant"], p["category"], source="ai")
+    conn.commit()
+    print(f"\nApplied; {changed} transactions recategorized. Fix any you disagree with using set-category.")
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -362,7 +396,13 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("set-category", help="manually set one transaction's category")
     s.add_argument("id", type=int)
     s.add_argument("category")
+    s.add_argument("--only-this", action="store_true", help="don't apply to the merchant's other transactions")
     s.set_defaults(fn=cmd_set_category)
+
+    s = sub.add_parser("categorize-ai", help="ask Claude Code to suggest categories for uncategorized merchants")
+    s.add_argument("--limit", type=int, default=60, help="how many merchants (biggest spend first)")
+    s.add_argument("--apply", action="store_true", help="save the suggestions (default: just show them)")
+    s.set_defaults(fn=cmd_categorize_ai)
     return p
 
 

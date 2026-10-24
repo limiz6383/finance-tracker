@@ -46,7 +46,12 @@ python3 -m fintrack report            # latest month by category, unusual spend,
 python3 -m fintrack recurring         # subscriptions and other repeating charges
 python3 -m fintrack uncategorized     # merchants that need a rule
 python3 -m fintrack rule add "PHILZ" "Coffee"
+python3 -m fintrack set-category 123 Dining   # fixes that merchant everywhere, now and in future imports
+python3 -m fintrack categorize-ai             # asks Claude Code to suggest categories; add --apply to save
 ```
+
+`categorize-ai` sends only merchant names, counts, totals and one example description each (no dates or
+account names) and shows its suggestions before anything is saved.
 
 ## Weekly refresh
 

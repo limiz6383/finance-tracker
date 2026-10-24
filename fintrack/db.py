@@ -74,6 +74,12 @@ CREATE TABLE IF NOT EXISTS category_rules (
     priority INTEGER NOT NULL DEFAULT 100,   -- lower wins
     UNIQUE(pattern, category)
 );
+
+CREATE TABLE IF NOT EXISTS merchant_categories (
+    merchant TEXT PRIMARY KEY,               -- normalized merchant, as in transactions.merchant
+    category TEXT NOT NULL,
+    source   TEXT NOT NULL DEFAULT 'manual'  -- 'manual' (you said so) or 'ai' (suggested, you applied it)
+);
 """
 
 
