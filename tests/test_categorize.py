@@ -43,6 +43,8 @@ class RuleTests(unittest.TestCase):
             "Zelle payment to Sam": "Zelle",
             "AMERICAN EXPRESS ACH PMT": "Transfer",
             "AMEX EPAYMENT ACH PMT": "Transfer",
+            "DISCOVER DES:E PAYMENT ID:1234 INDN:JANE": "Transfer",
+            "DISCOVER DES E PAYMENT": "Transfer",
             "CHASE CREDIT CRD AUTOPAY": "Transfer",
             "BANK OF AMERICA CREDIT CARD Bill Payment": "Transfer",
             "ONLINE PAYMENT THANK YOU": "Transfer",
