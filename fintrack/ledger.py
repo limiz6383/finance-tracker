@@ -33,7 +33,7 @@ def import_file(conn: sqlite3.Connection, path: str | Path, account: str, kind: 
     import_id = cur.lastrowid
     added = skipped = uncategorized = 0
     for row, key in zip(rows, keys):
-        cat, src = cz.categorize(row.description, row.bank_category, rules)
+        cat, src = cz.categorize(row.description, row.bank_category, rules, row.amount_cents)
         res = conn.execute(
             """INSERT OR IGNORE INTO transactions
                (account_id, date, amount_cents, description, merchant, category, category_source,

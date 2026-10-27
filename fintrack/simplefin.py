@@ -185,7 +185,7 @@ def sync(conn: sqlite3.Connection, payload: dict, accounts: list) -> list:
         ]
         added = 0
         for row, key in zip(rows, dedupe_keys(acct["name"], rows)):
-            cat, src = cz.categorize(row.description, None, rules)
+            cat, src = cz.categorize(row.description, None, rules, row.amount_cents)
             res = conn.execute(
                 """INSERT OR IGNORE INTO transactions
                    (account_id, date, amount_cents, description, merchant, category, category_source, dedupe_key)

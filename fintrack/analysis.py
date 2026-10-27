@@ -15,7 +15,7 @@ from datetime import datetime
 
 from .categorize import INCOME, TRANSFER
 
-INCOME_CATEGORIES = (INCOME, "Interest", "Tax refund")
+INCOME_CATEGORIES = (INCOME, "Interest", "Tax refund", "Zelle received")
 
 
 def _rows(conn: sqlite3.Connection, start: str | None = None, end: str | None = None):

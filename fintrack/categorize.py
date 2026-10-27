@@ -13,7 +13,7 @@ from typing import Optional
 CATEGORIES = [
     "Groceries", "Dining", "Coffee", "Food delivery", "Rent", "Utilities", "Phone", "Insurance", "Transit",
     "Rideshare", "Gas", "Auto", "Travel", "Subscriptions", "Entertainment", "Shopping", "Home", "Personal",
-    "Health", "Fitness", "Pets", "Education", "Gifts", "Services", "Fees", "Cash", "Zelle", "Transfer",
+    "Health", "Fitness", "Pets", "Education", "Gifts", "Services", "Fees", "Cash", "Zelle sent", "Zelle received", "Transfer",
     "Income", "Interest", "Tax refund",
 ]
 
@@ -240,8 +240,19 @@ def _rule_regex(pattern: str):
     return re.compile(r"(?<![A-Z0-9])" + re.escape(pattern.upper()) + r"(?![A-Z0-9])")
 
 
-def categorize(description: str, bank_category: Optional[str], rules: list) -> tuple:
-    """Returns (category, source) or (None, None)."""
+# Categories that mean different things in and out: (money in, money out).
+DIRECTIONAL = {"Zelle": ("Zelle received", "Zelle sent")}
+
+
+def categorize(description: str, bank_category: Optional[str], rules: list, amount_cents: Optional[int] = None) -> tuple:
+    """Returns (category, source) or (None, None). `amount_cents` splits categories like Zelle by direction."""
+    category, source = _categorize(description, bank_category, rules)
+    if category in DIRECTIONAL and amount_cents:
+        category = DIRECTIONAL[category][0 if amount_cents > 0 else 1]
+    return category, source
+
+
+def _categorize(description: str, bank_category: Optional[str], rules: list) -> tuple:
     d = description.upper()
     remembered = getattr(rules, "memory", None)
     if remembered:
@@ -266,8 +277,8 @@ def recategorize(conn: sqlite3.Connection, include_manual: bool = False) -> int:
     where = "" if include_manual else "WHERE category_source IS NULL OR category_source != 'manual'"
     # Rows set by hand keep their category; everything else follows the latest rules and merchant memory.
     changed = 0
-    for row in conn.execute(f"SELECT id, description, bank_category, category FROM transactions {where}").fetchall():
-        cat, src = categorize(row["description"], row["bank_category"], rules)
+    for row in conn.execute(f"SELECT id, description, bank_category, category, amount_cents FROM transactions {where}").fetchall():
+        cat, src = categorize(row["description"], row["bank_category"], rules, row["amount_cents"])
         if cat != row["category"]:
             conn.execute("UPDATE transactions SET category = ?, category_source = ? WHERE id = ?",
                          (cat, src, row["id"]))

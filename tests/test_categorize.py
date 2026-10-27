@@ -15,7 +15,7 @@ def conn_with(rows):
     acct = get_or_create_account(conn, "checking")
     rules = cz.load_rules(conn)
     for i, (desc, cents) in enumerate(rows):
-        cat, src = cz.categorize(desc, None, rules)
+        cat, src = cz.categorize(desc, None, rules, cents)
         conn.execute("INSERT INTO transactions(account_id, date, amount_cents, description, merchant, category,"
                      " category_source, dedupe_key) VALUES (?, '2026-10-01', ?, ?, ?, ?, ?, ?)",
                      (acct, cents, desc, cz.normalize_merchant(desc), cat, src, f"k{i}"))
@@ -57,6 +57,23 @@ class RuleTests(unittest.TestCase):
         }
         for desc, want in cases.items():
             self.assertEqual(self.cat(desc), want, desc)
+
+
+class DirectionTests(unittest.TestCase):
+    def test_zelle_is_split_by_direction(self):
+        conn = connect(":memory:")
+        cz.seed_default_rules(conn)
+        rules = cz.load_rules(conn)
+        self.assertEqual(cz.categorize("Zelle payment from Sam", None, rules, 5000)[0], "Zelle received")
+        self.assertEqual(cz.categorize("Zelle payment to Sam", None, rules, -5000)[0], "Zelle sent")
+
+    def test_received_zelle_counts_as_income_and_sent_as_spending(self):
+        from fintrack import analysis as an
+        conn = conn_with([("Zelle payment from Sam", 5000), ("Zelle payment to Alex", -2000)])
+        cats = [r[0] for r in conn.execute("SELECT category FROM transactions ORDER BY id")]
+        self.assertEqual(cats, ["Zelle received", "Zelle sent"])
+        m = an.monthly_cashflow(conn)[-1]
+        self.assertEqual((m["income"], m["spending"]), (5000, 2000))
 
 
 class MerchantTests(unittest.TestCase):

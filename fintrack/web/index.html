@@ -51,6 +51,15 @@ main.loading { opacity: .55; }
 .kpi .lbl { color: var(--ink-2); font-size: 13px; }
 .kpi .val { font-size: 26px; font-weight: 600; margin: 2px 0; overflow-wrap: anywhere; }
 .kpi.hero { grid-column: 1 / -1; }
+button.kpi { font: inherit; color: inherit; text-align: left; width: 100%; cursor: pointer; position: relative; }
+button.kpi:hover { background: var(--wash); }
+button.kpi[aria-expanded="true"] { border-color: var(--s1); box-shadow: 0 0 0 1px var(--s1); }
+button.kpi:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+.kpi .lbl { padding-right: 64px; }
+.kpi .more { position: absolute; top: 12px; right: 14px; color: var(--muted); font-size: 12px; }
+#kpi-detail h3 { font-size: 14px; margin: 14px 0 6px; }
+#kpi-detail h3:first-child { margin-top: 0; }
+#kpi-detail .skipped { color: var(--muted); }
 @media (min-width: 760px) { .kpi.hero { grid-column: auto; } }
 .kpi.hero .val { font-size: 48px; line-height: 1.1; }
 .kpi .note { color: var(--ink-2); font-size: 13px; }
@@ -143,6 +152,7 @@ dialog input { background: var(--page); border: 1px solid var(--ring); border-ra
   <div class="layout">
     <main id="main" aria-busy="false">
       <section class="kpis" id="kpis" aria-label="Net worth summary"></section>
+      <section class="card" id="kpi-detail" aria-live="polite" hidden></section>
 
       <section class="card" id="card-networth">
         <div class="head"><h2>Net worth over time</h2><span class="sub" id="nw-sub"></span><span class="spacer"></span>
@@ -219,7 +229,7 @@ dialog input { background: var(--page); border: 1px solid var(--ring); border-ra
 <script>
 "use strict";
 const TOKEN = "__TOKEN__";
-const state = { s: null, month: null, category: null, tables: {}, session: null, busy: false };
+const state = { s: null, kpi: null, month: null, category: null, tables: {}, session: null, busy: false };
 
 /* ---------- helpers ---------- */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -391,14 +401,59 @@ function renderKpis(s) {
     const d = n.net_worth_cents - h[0].net_worth_cents;
     note = `${d >= 0 ? "▲ Up" : "▼ Down"} ${usd0(Math.abs(d))} since ${dayLabel(h[0].date)}`;
   } else if (known) note = "History builds up as you refresh each day";
-  const tile = (cls, label, value, sub) => el("div", { class: "kpi " + cls }, el("div", { class: "lbl", text: label }),
-    el("div", { class: "val", text: value }), el("div", { class: "note", text: sub }));
+  const tile = (key, cls, label, value, sub) => {
+    const open = state.kpi === key;
+    const b = el("button", { class: "kpi " + cls, type: "button", "aria-expanded": String(open), "aria-controls": "kpi-detail",
+                             title: "Show the breakdown" },
+      el("span", { class: "more", text: open ? "Hide ▴" : "Details ▾" }),
+      el("div", { class: "lbl", text: label }), el("div", { class: "val", text: value }), el("div", { class: "note", text: sub }));
+    b.addEventListener("click", () => { state.kpi = open ? null : key; renderKpis(state.s); });
+    return b;
+  };
   const invSub = { positions: "from your positions files", balances: "from account balances", none: "add positions files" }[n.investments_source];
   k.replaceChildren(
-    tile("hero", "Net worth", known ? usd0(n.net_worth_cents) : "—", note),
-    tile("", "Cash and savings", usd0(n.cash_cents), `${n.accounts.filter(a => a.kind === "checking" || a.kind === "savings").length} accounts`),
-    tile("", "Investments", usd0(n.investments_cents), invSub),
-    tile("", "Debt", usd0(n.debt_cents), n.debt_cents ? "owed on cards" : "none recorded"));
+    tile("net", "hero", "Net worth", known ? usd0(n.net_worth_cents) : "—", note),
+    tile("cash", "", "Cash and savings", usd0(n.cash_cents), `${n.accounts.filter(a => a.kind === "checking" || a.kind === "savings").length} accounts`),
+    tile("inv", "", "Investments", usd0(n.investments_cents), invSub),
+    tile("debt", "", "Debt", usd0(n.debt_cents), n.debt_cents ? "owed on cards" : "none recorded"));
+  renderKpiDetail(s);
+}
+
+const KIND_LABEL = { checking: "Checking", savings: "Savings", credit: "Credit card", brokerage: "Brokerage", retirement: "Retirement" };
+function renderKpiDetail(s) {
+  const host = $("#kpi-detail"), n = s.networth, key = state.kpi;
+  host.hidden = !key;
+  if (!key) return;
+  const accts = n.accounts;
+  const acctTable = list => dataTable(["Account", "Type", "Balance", "As of"],
+    list.map(a => [a.account, KIND_LABEL[a.kind] || a.kind, usd(a.balance_cents), dayLabel(a.as_of)]));
+  const cash = accts.filter(a => (a.kind === "checking" || a.kind === "savings") || (a.kind === "credit" && a.balance_cents > 0));
+  const debt = accts.filter(a => a.kind === "credit" && a.balance_cents < 0);
+  const inv = accts.filter(a => a.kind === "brokerage" || a.kind === "retirement");
+  const kids = [];
+  const section = (title, node) => { kids.push(el("h3", { text: title }), node); };
+  const empty = text => el("p", { class: "empty", text });
+  const sub = (text) => el("p", { class: "muted", style: "margin:6px 0 0;font-size:13px", text });
+
+  if (key === "net") {
+    section("How this adds up", dataTable(["", "Amount"], [
+      ["Cash and savings", usd(n.cash_cents)], ["Investments", usd(n.investments_cents)],
+      ["Debt (subtracted)", "−" + usd(n.debt_cents)], ["Net worth", usd(n.net_worth_cents)]]));
+  }
+  if (key === "net" || key === "cash") section("Cash and savings", cash.length ? acctTable(cash) : empty("No cash balances yet."));
+  if (key === "net" || key === "inv") {
+    const src = { positions: "Counted from your positions files; the balances below are not added again.",
+                  balances: "Counted from account balances; add positions files for per-holding detail.", none: "" }[n.investments_source];
+    if (inv.length) section("Investment accounts", el("div", {}, dataTable(["Account", "Type", "Balance", "As of"],
+      inv.map(a => [a.account + (a.counted ? "" : " (not added)"), KIND_LABEL[a.kind] || a.kind, usd(a.balance_cents), dayLabel(a.as_of)])), src ? sub(src) : null));
+    else if (n.investments_source === "none") section("Investments", empty("No investment balances or positions files yet."));
+    const pos = (s.portfolio.positions || []).slice(0, 10);
+    if (pos.length) section("Largest holdings", dataTable(["Holding", "Class", "Value", "Weight"],
+      pos.map(p => [p.symbol, p.asset_class, usd(p.value_cents), p.weight_pct + "%"])));
+  }
+  if (key === "net" || key === "debt") section("Debt", debt.length ? acctTable(debt.map(a => ({ ...a, balance_cents: -a.balance_cents }))) : empty("No card balances owed."));
+  if (n.missing_balances.length) kids.push(sub("No balance yet for: " + n.missing_balances.join(", ") + ". Use Update balances to add them."));
+  host.replaceChildren(...kids);
 }
 
 function renderNetWorth(s) {
