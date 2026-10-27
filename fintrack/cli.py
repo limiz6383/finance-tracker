@@ -207,11 +207,12 @@ def cmd_demo(conn, args):
 
 def cmd_accounts(conn, args):
     for a in conn.execute("""SELECT a.name, a.kind, COUNT(t.id) n, MIN(t.date) first, MAX(t.date) last,
-                                    COALESCE(SUM(t.amount_cents), 0) net
+                                    COALESCE(SUM(t.amount_cents), 0) net,
+                                    COALESCE(SUM(t.amount_cents > 0), 0) pos, COALESCE(SUM(t.amount_cents < 0), 0) neg
                              FROM accounts a LEFT JOIN transactions t ON t.account_id = a.id
                              GROUP BY a.id ORDER BY a.name"""):
         print(f"{a['name']:<24} {a['kind']:<10} {a['n']:>5} tx  {a['first'] or '-'} .. {a['last'] or '-'}"
-              f"  net {money(a['net'])}")
+              f"  net {money(a['net'])}  ({a['pos']} money in, {a['neg']} money out)")
 
 
 def cmd_cashflow(conn, args):
