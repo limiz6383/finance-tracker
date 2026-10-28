@@ -72,6 +72,16 @@ python3 -m fintrack simplefin-claim <setup token>   # saves access to data/simpl
 python3 -m fintrack sync                            # lists any accounts still unmapped
 ```
 
+Venmo and Bilt can't be pulled automatically. For those, install the month-end helper:
+
+```sh
+bash scripts/install-monthly.sh    # macOS: reminder on the 1st at 9:00, and auto-import of anything dropped in data/inbox
+```
+
+On the 1st you get a notification and the inbox folder opens; download last month's Venmo and Bilt CSVs
+into it and they import on their own. If the jobs don't run and your repo is in Desktop or Documents,
+macOS may be blocking them: give `/bin/bash` Full Disk Access in System Settings, or move the repo.
+
 Use one source per account (either SimpleFIN or downloaded files), or the same
 transactions will be counted twice. Venmo payments are counted on the Venmo
 side; the matching bank/card line is tagged `Transfer`, so import Venmo too.
