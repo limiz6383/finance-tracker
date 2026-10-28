@@ -61,7 +61,7 @@ button.kpi:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
 #kpi-detail h3:first-child { margin-top: 0; }
 #kpi-detail .skipped { color: var(--muted); }
 @media (min-width: 760px) { .kpi.hero { grid-column: auto; } }
-.kpi.hero .val { font-size: 48px; line-height: 1.1; }
+.kpi.hero .val { font-size: clamp(30px, 3.6vw, 48px); line-height: 1.1; white-space: nowrap; }
 .kpi .note { color: var(--ink-2); font-size: 13px; }
 .muted { color: var(--ink-2); }
 .empty { color: var(--ink-2); padding: 8px 0; }
@@ -86,6 +86,7 @@ th { color: var(--ink-2); font-weight: 500; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tablewrap { max-height: 320px; overflow: auto; }
 .rows { display: grid; gap: 4px; }
+.banner { background: var(--wash); border: 1px solid var(--ring); border-radius: 10px; padding: 8px 12px; font-size: 13px; color: var(--ink-2); }
 .need { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--grid); }
 .need:first-child { border-top: 0; }
 .need-name { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
@@ -145,7 +146,7 @@ dialog input { background: var(--page); border: 1px solid var(--ring); border-ra
     <button class="btn" id="refresh" type="button">Refresh</button>
     <button class="btn" id="open-balances" type="button">Update balances</button>
     <button class="btn" id="import-btn" type="button">Import statement</button>
-    <input type="file" id="import-file" accept=".csv,.ofx,.qfx" multiple hidden>
+    <input type="file" id="import-file" accept=".csv,.ofx,.qfx,.pdf" multiple hidden>
     <a class="btn jump" href="#chat">Ask</a>
     <span class="spacer"></span>
     <span class="muted" id="status"></span>
@@ -214,6 +215,23 @@ dialog input { background: var(--page); border: 1px solid var(--ring); border-ra
     </aside>
   </div>
 </div>
+
+<dialog id="pdf">
+  <form method="dialog" id="pdf-form">
+    <h2 style="margin:0 0 4px;font-size:16px">Import a PDF statement</h2>
+    <p class="muted" id="pdf-note" style="margin:0 0 8px">Claude Code reads the PDF; its contents go to Anthropic, like the chat does. Nothing is saved until you click Import.</p>
+    <div id="pdf-body"></div>
+    <div id="pdf-acct" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px" hidden>
+      <label>Account <input id="pdf-account" list="pdf-accounts" class="btn" style="width:160px"></label>
+      <datalist id="pdf-accounts"></datalist>
+      <label>Type <select id="pdf-kind" class="btn"><option value="credit">Credit card</option><option value="checking">Checking</option><option value="savings">Savings</option></select></label>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button class="btn" type="button" id="pdf-cancel">Cancel</button>
+      <button class="btn primary" type="submit" id="pdf-save" disabled>Import</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="bal">
   <form method="dialog" id="bal-form">
@@ -629,8 +647,62 @@ window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer
 
 /* statement upload */
 $("#import-btn").addEventListener("click", () => $("#import-file").click());
+const pdfDlg = $("#pdf");
+const pdfState = { preview: null };
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1] || "");
+    r.onerror = () => reject(new Error("couldn't read the file"));
+    r.readAsDataURL(file);
+  });
+}
+async function previewPdf(file) {
+  pdfState.preview = null;
+  $("#pdf-save").disabled = true; $("#pdf-acct").hidden = true;
+  $("#pdf-body").replaceChildren(el("p", { class: "empty", text: "Reading " + file.name + "… this can take a minute." }));
+  pdfDlg.showModal();
+  try {
+    const p = await api("/api/pdf-preview", { method: "POST", body: JSON.stringify({ filename: file.name, content_b64: await fileToBase64(file) }) });
+    pdfState.preview = p;
+    const net = p.rows.reduce((s, r) => s + r.amount_cents, 0);
+    const kids = [];
+    if (p.warnings.length) kids.push(el("div", { class: "banner", style: "margin-bottom:8px", text: [...new Set(p.warnings)].join(" ") }));
+    kids.push(el("p", { class: "muted", style: "margin:0 0 6px", text: `${p.rows.length} transactions` + (p.period[0] ? `, ${p.period[0]} to ${p.period[1] || "?"}` : "") + `. Money out is negative. Net ${usd(net)}.` }));
+    kids.push(el("div", { style: "max-height:46vh;overflow:auto" }, dataTable(["Date", "Description", "Amount"],
+      p.rows.map(r => [r.date, r.description, usd(r.amount_cents)]))));
+    $("#pdf-body").replaceChildren(...kids);
+    $("#pdf-accounts").replaceChildren(...p.accounts.map(a => el("option", { value: a.name })));
+    $("#pdf-account").value = p.suggested_account || "";
+    $("#pdf-kind").value = "credit";
+    $("#pdf-acct").hidden = false; $("#pdf-save").disabled = false;
+  } catch (err) {
+    $("#pdf-body").replaceChildren(el("p", { class: "empty", text: err.message }));
+  }
+}
+$("#pdf-cancel").addEventListener("click", () => pdfDlg.close());
+$("#pdf-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const p = pdfState.preview, account = $("#pdf-account").value.trim();
+  if (!p || !account) { $("#pdf-account").focus(); return; }
+  $("#pdf-save").disabled = true;
+  try {
+    const r = await api("/api/pdf-import", { method: "POST", body: JSON.stringify({
+      account, kind: $("#pdf-kind").value, filename: p.filename, rows: p.rows }) });
+    pdfDlg.close();
+    await load($("#month").value);
+    $("#status").textContent = `${p.filename}: ${r.added} new into ${r.account}` + (r.skipped ? ` (${r.skipped} already there)` : "");
+  } catch (err) {
+    $("#pdf-body").prepend(el("div", { class: "banner", style: "margin-bottom:8px", text: err.message }));
+    $("#pdf-save").disabled = false;
+  }
+});
+
 $("#import-file").addEventListener("change", async e => {
-  const files = [...e.target.files]; e.target.value = "";
+  const all = [...e.target.files]; e.target.value = "";
+  const pdf = all.find(f => /\.pdf$/i.test(f.name));
+  const files = all.filter(f => f !== pdf);
+  if (pdf) previewPdf(pdf);
   const notes = [];
   for (const f of files) {
     $("#status").textContent = `Importing ${f.name}…`;
@@ -639,8 +711,7 @@ $("#import-file").addEventListener("change", async e => {
       notes.push(`${f.name}: ${r.added} new into ${r.account}`);
     } catch (err) { notes.push(`${f.name}: ${err.message}`); }
   }
-  await load($("#month").value);
-  $("#status").textContent = notes.join(" · ");
+  if (files.length) { await load($("#month").value); $("#status").textContent = notes.join(" · "); }
 });
 
 /* balances dialog */

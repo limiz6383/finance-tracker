@@ -8,8 +8,11 @@ Nothing is sent anywhere except chat messages, which go to Anthropic via Claude 
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import hmac
 import json
+import re
 import secrets
 import tempfile
 import threading
@@ -19,17 +22,19 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from . import categorize as cz
-from . import chat, dashboard
+from . import chat, dashboard, pdfimport
 from . import networth as nw
 from .db import connect
+from .importers import ParsedTx
 from .inbox import import_dir, load_accounts
+from .ledger import import_rows
 
 PAGE = Path(__file__).resolve().parent / "web" / "index.html"
 MAX_BODY = 64 * 1024
-MAX_UPLOAD = 8 * 1024 * 1024
+MAX_UPLOAD = 16 * 1024 * 1024
 
 
-def make_server(db_path=None, port: int = 8765, ask=chat.ask) -> ThreadingHTTPServer:
+def make_server(db_path=None, port: int = 8765, ask=chat.ask, read_pdf=pdfimport.read_statement) -> ThreadingHTTPServer:
     token = secrets.token_urlsafe(24)
 
     class Handler(BaseHTTPRequestHandler):
@@ -95,6 +100,49 @@ def make_server(db_path=None, port: int = 8765, ask=chat.ask) -> ThreadingHTTPSe
             conn.commit()
             return self._json(200, {"ok": True, "account": acct, "added": r.added, "skipped": r.skipped})
 
+        def _pdf_preview(self, conn, body: dict):
+            """Read a PDF statement and return the rows for the user to confirm. Saves nothing."""
+            name = Path(str(body.get("filename", ""))).name or "statement.pdf"
+            try:
+                raw = base64.b64decode(str(body.get("content_b64", "")), validate=True)
+            except (binascii.Error, ValueError):
+                return self._json(400, {"error": "couldn't read the uploaded file"})
+            if not raw.startswith(b"%PDF"):
+                return self._json(400, {"error": "that isn't a PDF"})
+            with tempfile.TemporaryDirectory() as d:
+                path = Path(d) / "statement.pdf"
+                path.write_bytes(raw)
+                try:
+                    res = read_pdf(path)
+                except (pdfimport.PdfError, chat.ChatError) as e:
+                    return self._json(502, {"error": str(e)})
+            accounts = [dict(r) for r in conn.execute("SELECT name, kind FROM accounts ORDER BY name")]
+            guess = "bilt" if "bilt" in name.lower() else ""
+            return self._json(200, {
+                "filename": name, "period": list(res["period"]), "warnings": res["warnings"],
+                "rows": [{"date": r.date, "description": r.description, "amount_cents": r.amount_cents,
+                          "fitid": r.fitid} for r in res["rows"]],
+                "accounts": accounts, "suggested_account": guess})
+
+        def _pdf_import(self, conn, body: dict):
+            account, kind = str(body.get("account", "")).strip(), str(body.get("kind", "credit"))
+            rows = body.get("rows")
+            if not re.fullmatch(r"[A-Za-z0-9 _.-]{1,40}", account) or kind not in ("credit", "checking", "savings"):
+                return self._json(400, {"error": "choose an account name (letters, numbers, spaces) and type"})
+            if not isinstance(rows, list) or not rows or len(rows) > pdfimport.MAX_ROWS:
+                return self._json(400, {"error": "no transactions to import"})
+            parsed = []
+            for r in rows:
+                try:
+                    date, cents, desc, fitid = str(r["date"]), int(r["amount_cents"]), str(r["description"])[:200], str(r["fitid"])
+                except (KeyError, TypeError, ValueError):
+                    return self._json(400, {"error": "a transaction was malformed"})
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) or not desc.strip() or not fitid.startswith("pdf:") or abs(cents) > 10**9:
+                    return self._json(400, {"error": "a transaction was malformed"})
+                parsed.append(ParsedTx(date=date, amount_cents=cents, description=" ".join(desc.split()), fitid=fitid))
+            result = import_rows(conn, parsed, account, kind, str(body.get("filename", "statement.pdf"))[:100], "pdf")
+            return self._json(200, {"ok": True, "account": account, "added": result.added, "skipped": result.skipped})
+
         # -- routes
         def do_GET(self):
             if not self._host_ok():
@@ -126,7 +174,7 @@ def make_server(db_path=None, port: int = 8765, ask=chat.ask) -> ThreadingHTTPSe
             if not self._authed():
                 return self._json(401, {"error": "unauthorized"})
             try:
-                body = self._body(MAX_UPLOAD if self.path == "/api/import" else MAX_BODY)
+                body = self._body(MAX_UPLOAD if self.path in ("/api/import", "/api/pdf-preview") else MAX_BODY)
             except ValueError as e:
                 return self._json(400, {"error": str(e)})
             conn = connect(db_path)
@@ -140,6 +188,10 @@ def make_server(db_path=None, port: int = 8765, ask=chat.ask) -> ThreadingHTTPSe
                     return self._json(200, {"ok": True, "date": when})
                 if self.path == "/api/import":
                     return self._import(conn, body)
+                if self.path == "/api/pdf-preview":
+                    return self._pdf_preview(conn, body)
+                if self.path == "/api/pdf-import":
+                    return self._pdf_import(conn, body)
                 if self.path == "/api/categorize":
                     merchant, category = str(body.get("merchant", "")), str(body.get("category", "")).strip()
                     known = conn.execute("SELECT 1 FROM transactions WHERE merchant = ?", (merchant,)).fetchone()

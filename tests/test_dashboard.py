@@ -106,11 +106,22 @@ class ServerTests(unittest.TestCase):
         loaded(cls.db).close()
         cls.calls = []
 
+        from fintrack import pdfimport
+        from fintrack.importers import ParsedTx
+
+        def fake_pdf(path, timeout=300):
+            cls.pdf_seen = Path(path).read_bytes()[:4]
+            return pdfimport.parse_answer(json.dumps({
+                "period_start": "2026-09-01", "period_end": "2026-09-30", "printed_purchases_total": 90.0,
+                "transactions": [{"date": "2026-09-05", "description": "SOME CAFE", "amount": 12.5},
+                                 {"date": "2026-09-06", "description": "SOME CAFE", "amount": 12.5},
+                                 {"date": "2026-09-20", "description": "PAYMENT THANK YOU", "amount": -100}]}))
+
         def fake_ask(conn, message, session_id=None):
             cls.calls.append((message, session_id))
             return {"reply": "ok", "session_id": "s1"}
 
-        cls.srv = web.make_server(cls.db, port=0, ask=fake_ask)
+        cls.srv = web.make_server(cls.db, port=0, ask=fake_ask, read_pdf=fake_pdf)
         cls.port = cls.srv.server_port
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
         with urllib.request.urlopen(f"http://127.0.0.1:{cls.port}/") as r:
@@ -198,6 +209,28 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual((code, r["added"], r["skipped"]), (200, 0, 3))   # same file twice adds nothing
                 self.assertEqual(self.call("/api/import", {"filename": "notes.txt", "content": "hi"})[0], 400)
                 self.assertEqual(self.call("/api/import", {"filename": "a.csv", "content": fixture}, token=False)[0], 401)
+
+    def test_pdf_preview_saves_nothing_then_confirm_imports_once(self):
+        import base64
+        pdf = base64.b64encode(b"%PDF-1.4 fake").decode()
+        code, p = self.call("/api/pdf-preview", {"filename": "Bilt Statement Sep.pdf", "content_b64": pdf})
+        self.assertEqual(code, 200)
+        self.assertEqual(self.pdf_seen, b"%PDF")
+        self.assertEqual([r["amount_cents"] for r in p["rows"]], [-1250, -1250, 10000])
+        self.assertEqual(p["suggested_account"], "bilt")
+        self.assertTrue(any("statement prints" in w for w in p["warnings"]))   # 25.00 read vs 90.00 printed
+        conn = connect(self.db)
+        self.assertIsNone(conn.execute("SELECT 1 FROM accounts WHERE name = 'bilt'").fetchone())  # preview saved nothing
+        conn.close()
+        body = {"account": "bilt", "kind": "credit", "filename": p["filename"], "rows": p["rows"]}
+        code, r = self.call("/api/pdf-import", body)
+        self.assertEqual((code, r["added"], r["skipped"]), (200, 3, 0))
+        code, r = self.call("/api/pdf-import", body)                             # same statement again
+        self.assertEqual((code, r["added"], r["skipped"]), (200, 0, 3))
+        self.assertEqual(self.call("/api/pdf-import", {**body, "account": "bad;name"})[0], 400)
+        self.assertEqual(self.call("/api/pdf-import", {**body, "rows": [{"date": "x"}]})[0], 400)
+        self.assertEqual(self.call("/api/pdf-preview", {"filename": "a.pdf", "content_b64": base64.b64encode(b"nope").decode()})[0], 400)
+        self.assertEqual(self.call("/api/pdf-preview", {"filename": "a.pdf", "content_b64": pdf}, token=False)[0], 401)
 
     def test_transactions_and_unknown_routes(self):
         code, rows = self.call("/api/transactions?month=2026-10&category=Dining")

@@ -21,6 +21,11 @@ class ImportResult:
 def import_file(conn: sqlite3.Connection, path: str | Path, account: str, kind: str = "checking",
                 fmt: str = "auto", invert: bool = False) -> ImportResult:
     fmt_used, rows = parse_file(path, fmt=fmt, invert=invert)
+    return import_rows(conn, rows, account, kind, Path(path).name, fmt_used)
+
+
+def import_rows(conn: sqlite3.Connection, rows: list, account: str, kind: str, source_name: str,
+                fmt_used: str) -> ImportResult:
     account_id = get_or_create_account(conn, account, kind=kind)
     cz.seed_default_rules(conn)
     rules = cz.load_rules(conn)
@@ -28,7 +33,7 @@ def import_file(conn: sqlite3.Connection, path: str | Path, account: str, kind: 
 
     cur = conn.execute(
         "INSERT INTO imports(account_id, source_file, format, rows_added, rows_skipped) VALUES (?, ?, ?, 0, 0)",
-        (account_id, Path(path).name, fmt_used),
+        (account_id, source_name, fmt_used),
     )
     import_id = cur.lastrowid
     added = skipped = uncategorized = 0

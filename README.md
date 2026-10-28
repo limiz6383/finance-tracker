@@ -30,6 +30,10 @@ needs a one-time token that only that page has. Chat needs Claude Code installed
 The **Import statement** button uploads a CSV/OFX/QFX file from your computer (routed to the right account by
 `data/accounts.json`, like `import-dir`), so you don't have to use the folder at all.
 
+PDF-only statements (Bilt, for example) work too: choose the PDF with the same button. Claude Code reads it, you
+see the transactions in a preview (with a check against the totals printed on the statement), and nothing is saved
+until you click Import. The PDF's contents go to Anthropic through Claude Code, like the chat; use a CSV if you'd rather not.
+
 Net worth needs a balance for each account: use "Update balances" on the page, or
 `python3 -m fintrack balance bofa-checking 5600` (for a credit card, enter what you owe). SimpleFIN
 syncs fill balances in automatically. Investments come from your positions files when you have them.
