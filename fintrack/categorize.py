@@ -359,15 +359,15 @@ def remember_merchant(conn: sqlite3.Connection, merchant: str, category: str, so
 def link_transfers(conn: sqlite3.Connection, days: int = 7) -> int:
     """Safety net for card payments whose wording no rule knows.
 
-    A payment from checking/savings and the matching credit on a card (same amount, within `days` days)
+    A payment from checking/savings and the matching credit on a card or another checking/savings account (same amount, within `days` days)
     are the same money moving, so both are tagged Transfer. Only still-uncategorized rows are considered,
     so nothing you or a rule already decided is touched, and each row pairs with at most one other.
     """
-    outs = conn.execute("""SELECT t.id, t.date, t.amount_cents FROM transactions t JOIN accounts a ON a.id = t.account_id
+    outs = conn.execute("""SELECT t.id, t.account_id, t.date, t.amount_cents FROM transactions t JOIN accounts a ON a.id = t.account_id
                            WHERE t.category IS NULL AND t.amount_cents < 0 AND a.kind IN ('checking', 'savings')
                            ORDER BY t.date, t.id""").fetchall()
-    ins = conn.execute("""SELECT t.id, t.date, t.amount_cents FROM transactions t JOIN accounts a ON a.id = t.account_id
-                          WHERE t.category IS NULL AND t.amount_cents > 0 AND a.kind = 'credit'
+    ins = conn.execute("""SELECT t.id, t.account_id, t.date, t.amount_cents FROM transactions t JOIN accounts a ON a.id = t.account_id
+                          WHERE t.category IS NULL AND t.amount_cents > 0 AND a.kind IN ('credit', 'checking', 'savings')
                           ORDER BY t.date, t.id""").fetchall()
     from datetime import date as _date
     day = lambda iso: _date.fromisoformat(iso).toordinal()
@@ -376,7 +376,7 @@ def link_transfers(conn: sqlite3.Connection, days: int = 7) -> int:
     for out in outs:
         best = None
         for cand in free:
-            if cand["amount_cents"] != -out["amount_cents"]:
+            if cand["amount_cents"] != -out["amount_cents"] or cand["account_id"] == out["account_id"]:
                 continue
             gap = abs(day(cand["date"]) - day(out["date"]))
             if gap <= days and (best is None or gap < best[0]):

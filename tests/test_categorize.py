@@ -147,6 +147,15 @@ class PairedTransferTests(unittest.TestCase):
         self.assertEqual(cz.link_transfers(self.conn), 2)
         self.assertEqual(self.cats(), ["Transfer", "Transfer"])
 
+    def test_move_between_checking_and_savings_is_paired_but_not_within_one_account(self):
+        sav = get_or_create_account(self.conn, "amex-savings", kind="savings")
+        self.add(self.bank, "2026-10-10", -300000, "ODD OUT")
+        self.add(sav, "2026-10-11", 300000, "ODD IN")
+        self.add(self.bank, "2026-10-12", 1000, "ODD DEPOSIT")
+        self.add(self.bank, "2026-10-12", -1000, "ODD SAME ACCOUNT")
+        self.assertEqual(cz.link_transfers(self.conn), 2)
+        self.assertEqual(self.cats(), ["Transfer", "Transfer", None, None])
+
     def test_not_paired_when_amount_differs_or_too_far_apart_or_already_categorized(self):
         self.add(self.bank, "2026-10-10", -5000, "SOMETHING ODD")
         self.add(self.card, "2026-10-12", 5001, "REFUND ODD")
