@@ -11,7 +11,7 @@ import sqlite3
 from typing import Optional
 
 CATEGORIES = [
-    "Groceries", "Dining", "Coffee", "Food delivery", "Rent", "Utilities", "Phone", "Insurance", "Transit",
+    "Groceries", "Dining", "Night out", "Coffee", "Food delivery", "Rent", "Utilities", "Phone", "Insurance", "Transit",
     "Rideshare", "Gas", "Auto", "Travel", "Subscriptions", "Entertainment", "Shopping", "Home", "Personal",
     "Health", "Fitness", "Pets", "Education", "Gifts", "Services", "Fees", "Cash", "Zelle sent", "Zelle received", "Transfer",
     "Income", "Interest", "Tax refund",
@@ -123,8 +123,10 @@ MORE_RULES = [
     ("TACO BELL", "Dining", 50), ("DOMINO", "Dining", 50), ("PIZZA", "Dining", 90),
     ("RESTAURANT", "Dining", 90), ("CAFE", "Coffee", 90), ("COFFEE", "Coffee", 85), ("BAKERY", "Dining", 90),
     ("GRILL", "Dining", 90), ("KITCHEN", "Dining", 92), ("SUSHI", "Dining", 90), ("RAMEN", "Dining", 90),
-    ("BBQ", "Dining", 90), ("BISTRO", "Dining", 90), ("TAVERN", "Dining", 90), ("BAR & GRILL", "Dining", 85),
-    ("BREWING", "Dining", 90), ("TST*", "Dining", 95), ("TST", "Dining", 95), ("TOAST", "Dining", 95), ("DUNKIN", "Coffee", 50), ("PEET", "Coffee", 50),
+    ("BBQ", "Dining", 90), ("BEVMO", "Night out", 50), ("TOTAL WINE", "Night out", 50), ("LIQUOR", "Night out", 85),
+    ("WINE", "Night out", 90), ("SPIRITS", "Night out", 90), ("COCKTAIL", "Night out", 85), ("BREWERY", "Night out", 85),
+    ("BREWING", "Night out", 85), ("TAPROOM", "Night out", 85), ("PUB", "Night out", 90), ("LOUNGE", "Night out", 92), ("BISTRO", "Dining", 90), ("TAVERN", "Dining", 90), ("BAR & GRILL", "Dining", 85),
+    ("TST*", "Dining", 95), ("TST", "Dining", 95), ("TOAST", "Dining", 95), ("DUNKIN", "Coffee", 50), ("PEET", "Coffee", 50),
     ("PHILZ", "Coffee", 50), ("INSTACART", "Groceries", 50), ("KROGER", "Groceries", 50),
     ("ALDI", "Groceries", 50), ("PUBLIX", "Groceries", 50), ("H MART", "Groceries", 50), ("NIJIYA", "Groceries", 50), ("MITSUWA", "Groceries", 50),
     ("99 RANCH", "Groceries", 50), ("WEEE", "Groceries", 50), ("TARGET", "Shopping", 70),
@@ -209,14 +211,16 @@ _NOISE = re.compile(
 _P2P = re.compile(r"^(?:Payment|Charge) (?:to|from) [^:]+: ?(.*)$|^(?:Payment|Charge) (?:to|from) [^:]+$", re.S)
 
 NOTE_RULES = [
-    (r"dinner|lunch|brunch|breakfast|drinks?|beers?|wine|cocktails?|food|pizza|tacos?|sushi|ramen|bbq|boba|tea|"
-     r"coffee|latte|snacks?|ice cream|dessert|restaurant|cafe|bar tab|tab|takeout|eats|burgers?|noodles?|pho|"
-     r"hot ?pot|dim sum|kbbq|happy hour|bagels?", "Dining"),
+    (r"drinks?|beers?|wine|cocktails?|bar tab|tab|happy hour|shots?|sake|soju|margaritas?|whiskey|vodka|"
+     r"liquor|bar|bars|pub|brewery|club|clubs|nightclub|karaoke|cover|night out|going out|lounge", "Night out"),
+    (r"coffee|latte|cappuccino|espresso|matcha|boba|bubble tea|tea|smoothie|juice", "Coffee"),
+    (r"dinner|lunch|brunch|breakfast|food|pizza|tacos?|sushi|ramen|bbq|snacks?|ice cream|dessert|restaurant|cafe|"
+     r"takeout|eats|burgers?|noodles?|pho|hot ?pot|dim sum|kbbq|bagels?", "Dining"),
     (r"groceries|grocery|costco|trader joe|whole foods|supplies|produce", "Groceries"),
     (r"rent|deposit|sublet|lease", "Rent"),
     (r"utilities|electric|wifi|internet|water bill|gas bill|pg&e|power bill", "Utilities"),
     (r"uber|lyft|taxi|cab|ride|parking|toll|gas money|gas|fuel|train|bus fare", "Transit"),
-    (r"tickets?|tix|concert|movie|movies|show|festival|game|games|club|karaoke|museum|bowling|golf|"
+    (r"tickets?|tix|concert|movie|movies|show|festival|game|games|museum|bowling|golf|"
      r"netflix|hbo|spotify|subscription|sub", "Entertainment"),
     (r"flight|flights|hotel|airbnb|trip|vacation|ski|cabin|hostel|booking|travel|car rental|rental car", "Travel"),
     (r"gift|birthday|bday|present|wedding|baby shower|donation|charity|tip", "Gifts"),
@@ -226,8 +230,8 @@ NOTE_RULES = [
     (r"ikea|furniture|home depot|household|decor|cleaning", "Home"),
 ]
 _NOTE_RULES = [(re.compile(r"(?<![a-z0-9])(?:" + pat + r")(?![a-z0-9])", re.I), cat) for pat, cat in NOTE_RULES]
-NOTE_EMOJI = {"🍕": "Dining", "🍔": "Dining", "🍣": "Dining", "🍜": "Dining", "🌮": "Dining", "🍻": "Dining", "🍺": "Dining",
-              "🍷": "Dining", "🍸": "Dining", "🍹": "Dining", "☕": "Dining", "🧋": "Dining", "🍦": "Dining", "🥘": "Dining",
+NOTE_EMOJI = {"🍕": "Dining", "🍔": "Dining", "🍣": "Dining", "🍜": "Dining", "🌮": "Dining", "🍻": "Night out", "🍺": "Night out",
+              "🍷": "Night out", "🍸": "Night out", "🍹": "Night out", "☕": "Coffee", "🧋": "Coffee", "🍦": "Dining", "🥘": "Dining",
               "🛒": "Groceries", "🥑": "Groceries", "🏠": "Rent", "🏡": "Rent", "💡": "Utilities", "🚗": "Transit",
               "🚕": "Transit", "🚌": "Transit", "⛽": "Transit", "🎟": "Entertainment", "🎬": "Entertainment",
               "🎵": "Entertainment", "🎤": "Entertainment", "🎮": "Entertainment", "✈": "Travel", "🏨": "Travel",

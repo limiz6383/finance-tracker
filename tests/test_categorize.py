@@ -50,6 +50,8 @@ class RuleTests(unittest.TestCase):
             "ONLINE PAYMENT THANK YOU": "Transfer",
             "COSTCO MEMBERSHIP": "Groceries",  # specific merchant beats the generic MEMBERSHIP word
             "CORNER MARKET": "Groceries",
+            "TOTAL WINE & MORE 1234": "Night out",
+            "THE LOCAL TAPROOM": "Night out",
             "FID BKG SVC LLC MONEYLINE": "Transfer",
             "Fid Bkg Svc Llc": "Transfer",
             "Tst San Ho Won": "Dining",
@@ -91,6 +93,11 @@ class VenmoNoteTests(unittest.TestCase):
         self.assertEqual(self.cat("Payment from Sam Lee: concert tix", 6000), "Entertainment")
         self.assertEqual(self.cat("Payment to Alex Kim: \U0001F355", -1000), "Dining")
         self.assertEqual(self.cat("Payment to Alex Kim: rent", -90000), "Rent")
+        self.assertEqual(self.cat("Payment to Alex Kim: drinks", -2000), "Night out")
+        self.assertEqual(self.cat("Payment to Alex Kim: boba \U0001F9CB", -700), "Coffee")
+        self.assertEqual(self.cat("Payment to Alex Kim: club cover", -3000), "Night out")
+        self.assertEqual(self.cat("Payment to Alex Kim: \U0001F37B", -2000), "Night out")
+        self.assertEqual(self.cat("Payment to Alex Kim: coffee", -500), "Coffee")
 
     def test_unclear_notes_are_left_for_the_user(self):
         self.assertIsNone(self.cat("Payment to Alex Kim: stuff", -1000))
