@@ -305,16 +305,16 @@ def categorize(description: str, bank_category: Optional[str], rules: list, amou
 
 
 def _categorize(description: str, bank_category: Optional[str], rules: list) -> tuple:
+    remembered = getattr(rules, "memory", None)
+    if remembered:  # what you told it always wins
+        category = remembered.get(normalize_merchant(description))
+        if category:
+            return category, "memory"
     note = p2p_note(description)
     if note is not None:
         cat = categorize_note(note, rules) if note else None
         return (cat, "note") if cat else (None, None)  # can't tell from the note: ask the user
     d = description.upper()
-    remembered = getattr(rules, "memory", None)
-    if remembered:
-        category = remembered.get(normalize_merchant(description))
-        if category:
-            return category, "memory"
     for regex, category in rules:
         if regex.search(d):
             return category, "rule"

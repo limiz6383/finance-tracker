@@ -102,6 +102,15 @@ class VenmoNoteTests(unittest.TestCase):
         self.assertNotEqual(a, b)
         self.assertIn("STUFF", b)
 
+    def test_your_answer_for_an_unclear_venmo_payment_sticks(self):
+        conn = conn_with([("Payment to Alex Kim: stuff", -1000), ("Payment to Alex Kim: dinner", -2000)])
+        self.assertIsNone(conn.execute("SELECT category FROM transactions WHERE id = 1").fetchone()[0])
+        cz.remember_merchant(conn, cz.normalize_merchant("Payment to Alex Kim: stuff"), "Gifts")
+        cats = [r[0] for r in conn.execute("SELECT category FROM transactions ORDER BY id")]
+        self.assertEqual(cats, ["Gifts", "Dining"])   # only that payment changes
+        cz.recategorize(conn)
+        self.assertEqual(conn.execute("SELECT category FROM transactions WHERE id = 1").fetchone()[0], "Gifts")
+
     def test_bank_lines_are_not_mistaken_for_venmo_notes(self):
         self.assertIsNone(cz.p2p_note("PAYMENT THANK YOU"))
         self.assertIsNone(cz.p2p_note("ONLINE PAYMENT TO CHASE CARD"))
