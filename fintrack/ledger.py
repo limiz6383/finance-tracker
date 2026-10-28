@@ -53,5 +53,6 @@ def import_rows(conn: sqlite3.Connection, rows: list, account: str, kind: str, s
         else:
             skipped += 1
     conn.execute("UPDATE imports SET rows_added = ?, rows_skipped = ? WHERE id = ?", (added, skipped, import_id))
+    cz.link_transfers(conn)
     conn.commit()
     return ImportResult(fmt_used, added, skipped, uncategorized)

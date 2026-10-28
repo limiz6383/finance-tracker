@@ -123,6 +123,50 @@ class VenmoNoteTests(unittest.TestCase):
         self.assertIsNone(cz.p2p_note("ONLINE PAYMENT TO CHASE CARD"))
 
 
+class PairedTransferTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = connect(":memory:")
+        cz.seed_default_rules(self.conn)
+        self.bank = get_or_create_account(self.conn, "bofa", kind="checking")
+        self.card = get_or_create_account(self.conn, "bilt", kind="credit")
+        self.n = 0
+
+    def add(self, acct, date, cents, desc):
+        self.n += 1
+        cat, src = cz.categorize(desc, None, cz.load_rules(self.conn), cents)
+        self.conn.execute("INSERT INTO transactions(account_id, date, amount_cents, description, merchant, category,"
+                          " category_source, dedupe_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                          (acct, date, cents, desc, cz.normalize_merchant(desc), cat, src, f"k{self.n}"))
+
+    def cats(self):
+        return [r[0] for r in self.conn.execute("SELECT category FROM transactions ORDER BY id")]
+
+    def test_unrecognized_payment_wording_is_paired_by_amount_and_date(self):
+        self.add(self.bank, "2026-10-10", -123456, "XYZ BANKCO DES:WEIRD WORDING")
+        self.add(self.card, "2026-10-12", 123456, "Thanks for your money")
+        self.assertEqual(cz.link_transfers(self.conn), 2)
+        self.assertEqual(self.cats(), ["Transfer", "Transfer"])
+
+    def test_not_paired_when_amount_differs_or_too_far_apart_or_already_categorized(self):
+        self.add(self.bank, "2026-10-10", -5000, "SOMETHING ODD")
+        self.add(self.card, "2026-10-12", 5001, "REFUND ODD")
+        self.add(self.bank, "2026-10-01", -7000, "ANOTHER ODD")
+        self.add(self.card, "2026-10-20", 7000, "LATE ODD")
+        self.add(self.bank, "2026-10-10", -9000, "WHOLE FOODS")          # already Groceries
+        self.add(self.card, "2026-10-11", 9000, "FRESH REFUND")
+        self.assertEqual(cz.link_transfers(self.conn), 0)
+        self.assertEqual(self.cats(), [None, None, None, None, "Groceries", None])
+
+    def test_each_row_pairs_once_and_survives_recategorize(self):
+        self.add(self.bank, "2026-10-10", -4000, "ODD ONE")
+        self.add(self.bank, "2026-10-11", -4000, "ODD TWO")
+        self.add(self.card, "2026-10-12", 4000, "CREDIT ONE")
+        cz.link_transfers(self.conn)
+        self.assertEqual(self.cats().count("Transfer"), 2)      # one pair; the other outflow stays
+        cz.recategorize(self.conn)
+        self.assertEqual(self.cats().count("Transfer"), 2)
+
+
 class MerchantTests(unittest.TestCase):
     def test_wallet_prefix_is_dropped_from_merchant(self):
         self.assertEqual(cz.normalize_merchant("APLPAY NIJIYA MARKET SAN FRANCISCO"), "NIJIYA MARKET SAN FRANCISCO")

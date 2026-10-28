@@ -199,5 +199,6 @@ def sync(conn: sqlite3.Connection, payload: dict, accounts: list) -> list:
                 (account_id, time.strftime("%Y-%m-%d", time.localtime(int(sf.get("balance-date") or time.time()))),
                  int(round(float(sf["balance"]) * 100))))
         out.append((label, acct["name"], added, len(rows) - added))
+    cz.link_transfers(conn)
     conn.commit()
     return out

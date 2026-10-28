@@ -127,3 +127,6 @@ your own accounts are tagged `Transfer` and left out of income and spending.
 Tests: `python3 -m unittest discover -s tests`
 
 See [PLAN.md](PLAN.md) for what's next.
+
+
+**Card payments are never double counted.** A payment out of checking and the matching credit on a card are both `Transfer`. Known wording is caught by rules; anything else is paired by equal amount within 7 days (checking/savings out, card in), only for rows with no category yet.
