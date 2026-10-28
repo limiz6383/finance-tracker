@@ -201,7 +201,8 @@ class ServerTests(unittest.TestCase):
 
     def test_transactions_and_unknown_routes(self):
         code, rows = self.call("/api/transactions?month=2026-10&category=Dining")
-        self.assertEqual((code, len(rows)), (200, 1))
+        self.assertEqual(code, 200)
+        self.assertEqual(len([r for r in rows if r["account"] == "card"]), 1)  # other tests may import Venmo rows too
         self.assertEqual(self.call("/api/nope")[0], 404)
 
 

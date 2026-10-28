@@ -118,14 +118,15 @@ class MoreFormatsTests(unittest.TestCase):
         self.assertEqual(cat["AMERICAN EXPRESS DES:ACH PMT ID:XXXXX99 INDN:JANE DOE CO ID:XXXXX CCD"], "Transfer")
         self.assertEqual(cat["VENMO DES:PAYMENT ID:XXXXX45 INDN:JANE DOE CO ID:XXXXX WEB"], "Transfer")
         self.assertEqual(cat["Balance transfer (Standard Transfer)"], "Transfer")
-        self.assertIsNone(cat["Payment to Alex Kim: dinner"])
+        self.assertEqual(cat["Payment to Alex Kim: dinner"], "Dining")        # judged by its note
+        self.assertEqual(cat["Payment from Sam Lee: concert tix"], "Entertainment")
         self.assertEqual(cat["WHOLEFDS MKT 10234"], "Groceries")
         self.assertEqual(cat["NOODLE BAR 0042"], "Dining")  # Amex "Restaurant-Restaurant"
         oct_ = an.monthly_cashflow(conn)[-1]
-        # payroll + Venmo money received; Fidelity left out entirely
-        self.assertEqual(oct_["income"], 400000 + 6000)
-        # utilities 80 + groceries 54.20 + uber 18.40 + noodles 31 - refund 10 + Venmo dinner 45
-        self.assertEqual(oct_["spending"], 8000 + 5420 + 1840 + 3100 - 1000 + 4500)
+        # payroll only; Fidelity left out. Venmo money received for concert tickets nets against Entertainment
+        self.assertEqual(oct_["income"], 400000)
+        # utilities 80 + groceries 54.20 + uber 18.40 + noodles 31 - refund 10 + Venmo dinner 45 - Venmo concert 60
+        self.assertEqual(oct_["spending"], 8000 + 5420 + 1840 + 3100 - 1000 + 4500 - 6000)
         conn.close()
 
     def test_import_dir_routes_by_name_then_format(self):

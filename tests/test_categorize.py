@@ -76,6 +76,37 @@ class DirectionTests(unittest.TestCase):
         self.assertEqual((m["income"], m["spending"]), (5000, 2000))
 
 
+class VenmoNoteTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = connect(":memory:")
+        cz.seed_default_rules(self.conn)
+        self.rules = cz.load_rules(self.conn)
+
+    def cat(self, desc, cents):
+        return cz.categorize(desc, None, self.rules, cents)[0]
+
+    def test_judged_by_note_not_by_who_or_direction(self):
+        self.assertEqual(self.cat("Payment to Alex Kim: dinner", -4500), "Dining")
+        self.assertEqual(self.cat("Payment from Alex Kim: dinner", 2250), "Dining")   # paid back: nets against dining
+        self.assertEqual(self.cat("Payment from Sam Lee: concert tix", 6000), "Entertainment")
+        self.assertEqual(self.cat("Payment to Alex Kim: \U0001F355", -1000), "Dining")
+        self.assertEqual(self.cat("Payment to Alex Kim: rent", -90000), "Rent")
+
+    def test_unclear_notes_are_left_for_the_user(self):
+        self.assertIsNone(self.cat("Payment to Alex Kim: stuff", -1000))
+        self.assertIsNone(self.cat("Payment to Alex Kim", -1000))
+
+    def test_each_payment_is_its_own_merchant_so_answers_dont_spread(self):
+        a = cz.normalize_merchant("Payment to Alex Kim: dinner")
+        b = cz.normalize_merchant("Payment to Alex Kim: stuff")
+        self.assertNotEqual(a, b)
+        self.assertIn("STUFF", b)
+
+    def test_bank_lines_are_not_mistaken_for_venmo_notes(self):
+        self.assertIsNone(cz.p2p_note("PAYMENT THANK YOU"))
+        self.assertIsNone(cz.p2p_note("ONLINE PAYMENT TO CHASE CARD"))
+
+
 class MerchantTests(unittest.TestCase):
     def test_wallet_prefix_is_dropped_from_merchant(self):
         self.assertEqual(cz.normalize_merchant("APLPAY NIJIYA MARKET SAN FRANCISCO"), "NIJIYA MARKET SAN FRANCISCO")

@@ -204,7 +204,59 @@ _NOISE = re.compile(
 )
 
 
+# Venmo-style person-to-person lines ("Payment to Alex Kim: dinner"). The other person means nothing
+# for categorizing, so these are judged one by one from the note alone, never by who was involved.
+_P2P = re.compile(r"^(?:Payment|Charge) (?:to|from) [^:]+: ?(.*)$|^(?:Payment|Charge) (?:to|from) [^:]+$", re.S)
+
+NOTE_RULES = [
+    (r"dinner|lunch|brunch|breakfast|drinks?|beers?|wine|cocktails?|food|pizza|tacos?|sushi|ramen|bbq|boba|tea|"
+     r"coffee|latte|snacks?|ice cream|dessert|restaurant|cafe|bar tab|tab|takeout|eats|burgers?|noodles?|pho|"
+     r"hot ?pot|dim sum|kbbq|happy hour|bagels?", "Dining"),
+    (r"groceries|grocery|costco|trader joe|whole foods|supplies|produce", "Groceries"),
+    (r"rent|deposit|sublet|lease", "Rent"),
+    (r"utilities|electric|wifi|internet|water bill|gas bill|pg&e|power bill", "Utilities"),
+    (r"uber|lyft|taxi|cab|ride|parking|toll|gas money|gas|fuel|train|bus fare", "Transit"),
+    (r"tickets?|tix|concert|movie|movies|show|festival|game|games|club|karaoke|museum|bowling|golf|"
+     r"netflix|hbo|spotify|subscription|sub", "Entertainment"),
+    (r"flight|flights|hotel|airbnb|trip|vacation|ski|cabin|hostel|booking|travel|car rental|rental car", "Travel"),
+    (r"gift|birthday|bday|present|wedding|baby shower|donation|charity|tip", "Gifts"),
+    (r"haircut|massage|nails|spa|salon|skincare", "Personal"),
+    (r"gym|yoga|class|classes|climbing|pilates|fitness|court|pickleball|tennis", "Fitness"),
+    (r"doctor|dentist|pharmacy|medicine|prescription|therapy", "Health"),
+    (r"ikea|furniture|home depot|household|decor|cleaning", "Home"),
+]
+_NOTE_RULES = [(re.compile(r"(?<![a-z0-9])(?:" + pat + r")(?![a-z0-9])", re.I), cat) for pat, cat in NOTE_RULES]
+NOTE_EMOJI = {"🍕": "Dining", "🍔": "Dining", "🍣": "Dining", "🍜": "Dining", "🌮": "Dining", "🍻": "Dining", "🍺": "Dining",
+              "🍷": "Dining", "🍸": "Dining", "🍹": "Dining", "☕": "Dining", "🧋": "Dining", "🍦": "Dining", "🥘": "Dining",
+              "🛒": "Groceries", "🥑": "Groceries", "🏠": "Rent", "🏡": "Rent", "💡": "Utilities", "🚗": "Transit",
+              "🚕": "Transit", "🚌": "Transit", "⛽": "Transit", "🎟": "Entertainment", "🎬": "Entertainment",
+              "🎵": "Entertainment", "🎤": "Entertainment", "🎮": "Entertainment", "✈": "Travel", "🏨": "Travel",
+              "🎁": "Gifts", "🎂": "Gifts", "🎉": "Gifts", "💇": "Personal", "💅": "Personal", "🏋": "Fitness"}
+
+
+def p2p_note(description: str) -> Optional[str]:
+    """The note of a person-to-person payment line ('' if it has none), or None if this isn't one."""
+    m = _P2P.match(description.strip())
+    return None if m is None else (m.group(1) or "").strip()
+
+
+def categorize_note(note: str, rules: list) -> Optional[str]:
+    for emoji, cat in NOTE_EMOJI.items():
+        if emoji in note:
+            return cat
+    for regex, cat in _NOTE_RULES:
+        if regex.search(note):
+            return cat
+    d = note.upper()  # a merchant named in the note ("Uber", "Netflix") still counts
+    for regex, cat in rules:
+        if regex.search(d) and cat not in (TRANSFER, INCOME) and cat not in DIRECTIONAL:
+            return cat
+    return None
+
+
 def normalize_merchant(description: str) -> str:
+    if p2p_note(description) is not None:
+        return " ".join(description.upper().split())[:80]  # person + note: each payment is its own thing
     """'SQ *BLUE BOTTLE #123 SAN FRANCISCO CA' -> 'BLUE BOTTLE SAN FRANCISCO CA'.
 
     Good enough to group repeat merchants; not meant to be pretty.
@@ -253,6 +305,10 @@ def categorize(description: str, bank_category: Optional[str], rules: list, amou
 
 
 def _categorize(description: str, bank_category: Optional[str], rules: list) -> tuple:
+    note = p2p_note(description)
+    if note is not None:
+        cat = categorize_note(note, rules) if note else None
+        return (cat, "note") if cat else (None, None)  # can't tell from the note: ask the user
     d = description.upper()
     remembered = getattr(rules, "memory", None)
     if remembered:
@@ -277,7 +333,10 @@ def recategorize(conn: sqlite3.Connection, include_manual: bool = False) -> int:
     where = "" if include_manual else "WHERE category_source IS NULL OR category_source != 'manual'"
     # Rows set by hand keep their category; everything else follows the latest rules and merchant memory.
     changed = 0
-    for row in conn.execute(f"SELECT id, description, bank_category, category, amount_cents FROM transactions {where}").fetchall():
+    for row in conn.execute(f"SELECT id, description, bank_category, category, amount_cents, merchant FROM transactions {where}").fetchall():
+        merchant = normalize_merchant(row["description"])
+        if merchant != row["merchant"]:
+            conn.execute("UPDATE transactions SET merchant = ? WHERE id = ?", (merchant, row["id"]))
         cat, src = categorize(row["description"], row["bank_category"], rules, row["amount_cents"])
         if cat != row["category"]:
             conn.execute("UPDATE transactions SET category = ?, category_source = ? WHERE id = ?",
