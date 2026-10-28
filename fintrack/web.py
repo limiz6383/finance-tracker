@@ -11,6 +11,7 @@ from __future__ import annotations
 import hmac
 import json
 import secrets
+import tempfile
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,9 +22,11 @@ from . import categorize as cz
 from . import chat, dashboard
 from . import networth as nw
 from .db import connect
+from .inbox import import_dir, load_accounts
 
 PAGE = Path(__file__).resolve().parent / "web" / "index.html"
 MAX_BODY = 64 * 1024
+MAX_UPLOAD = 8 * 1024 * 1024
 
 
 def make_server(db_path=None, port: int = 8765, ask=chat.ask) -> ThreadingHTTPServer:
@@ -59,16 +62,38 @@ def make_server(db_path=None, port: int = 8765, ask=chat.ask) -> ThreadingHTTPSe
         def _authed(self) -> bool:
             return hmac.compare_digest(self.headers.get("X-Token") or "", token)
 
-        def _body(self) -> dict:
+        def _body(self, limit: int = MAX_BODY) -> dict:
             if "application/json" not in (self.headers.get("Content-Type") or ""):
                 raise ValueError("expected JSON")
             n = int(self.headers.get("Content-Length") or 0)
-            if n > MAX_BODY:
+            if n > limit:
                 raise ValueError("too large")
             data = json.loads(self.rfile.read(n) or b"{}")
             if not isinstance(data, dict):
                 raise ValueError("expected an object")
             return data
+
+        def _import(self, conn, body: dict):
+            """Import one uploaded statement, routed to an account by data/accounts.json like import-dir."""
+            name = Path(str(body.get("filename", ""))).name
+            content = body.get("content")
+            if not name or not isinstance(content, str) or not content:
+                return self._json(400, {"error": "need a file name and its contents"})
+            try:
+                accounts = load_accounts()
+            except FileNotFoundError as e:
+                return self._json(400, {"error": str(e)})
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / name).write_text(content)
+                results = import_dir(conn, d, accounts)
+            if not results:
+                return self._json(400, {"error": "Only .csv, .ofx and .qfx files can be imported."})
+            _, acct, r = results[0]
+            if acct is None:
+                return self._json(400, {"error": f"Couldn't import {name}: {r}"})
+            cz.recategorize(conn)
+            conn.commit()
+            return self._json(200, {"ok": True, "account": acct, "added": r.added, "skipped": r.skipped})
 
         # -- routes
         def do_GET(self):
@@ -101,7 +126,7 @@ def make_server(db_path=None, port: int = 8765, ask=chat.ask) -> ThreadingHTTPSe
             if not self._authed():
                 return self._json(401, {"error": "unauthorized"})
             try:
-                body = self._body()
+                body = self._body(MAX_UPLOAD if self.path == "/api/import" else MAX_BODY)
             except ValueError as e:
                 return self._json(400, {"error": str(e)})
             conn = connect(db_path)
@@ -113,6 +138,8 @@ def make_server(db_path=None, port: int = 8765, ask=chat.ask) -> ThreadingHTTPSe
                         return self._json(400, {"error": str(e)})
                     nw.record_snapshot(conn)
                     return self._json(200, {"ok": True, "date": when})
+                if self.path == "/api/import":
+                    return self._import(conn, body)
                 if self.path == "/api/categorize":
                     merchant, category = str(body.get("merchant", "")), str(body.get("category", "")).strip()
                     known = conn.execute("SELECT 1 FROM transactions WHERE merchant = ?", (merchant,)).fetchone()

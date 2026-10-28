@@ -144,6 +144,8 @@ dialog input { background: var(--page); border: 1px solid var(--ring); border-ra
     <select id="month" class="btn"></select>
     <button class="btn" id="refresh" type="button">Refresh</button>
     <button class="btn" id="open-balances" type="button">Update balances</button>
+    <button class="btn" id="import-btn" type="button">Import statement</button>
+    <input type="file" id="import-file" accept=".csv,.ofx,.qfx" multiple hidden>
     <a class="btn jump" href="#chat">Ask</a>
     <span class="spacer"></span>
     <span class="muted" id="status"></span>
@@ -624,6 +626,22 @@ document.querySelectorAll("[data-table-toggle]").forEach(b => b.addEventListener
 }));
 let resizeTimer;
 window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (state.s) { renderNetWorth(state.s); renderCashflow(state.s); } }, 120); });
+
+/* statement upload */
+$("#import-btn").addEventListener("click", () => $("#import-file").click());
+$("#import-file").addEventListener("change", async e => {
+  const files = [...e.target.files]; e.target.value = "";
+  const notes = [];
+  for (const f of files) {
+    $("#status").textContent = `Importing ${f.name}…`;
+    try {
+      const r = await api("/api/import", { method: "POST", body: JSON.stringify({ filename: f.name, content: await f.text() }) });
+      notes.push(`${f.name}: ${r.added} new into ${r.account}`);
+    } catch (err) { notes.push(`${f.name}: ${err.message}`); }
+  }
+  await load($("#month").value);
+  $("#status").textContent = notes.join(" · ");
+});
 
 /* balances dialog */
 const dlg = $("#bal");

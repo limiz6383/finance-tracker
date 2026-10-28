@@ -184,6 +184,21 @@ class ServerTests(unittest.TestCase):
         self.assertIn("Hobbies", after["category_choices"])
         self.assertEqual(self.call("/api/categorize", {"merchant": merchant, "category": "Hobbies"}, token=False)[0], 401)
 
+    def test_import_statement_upload(self):
+        fixture = (FIX / "VenmoStatement_October_2026.csv").read_text()
+        with tempfile.TemporaryDirectory() as d:
+            acct = Path(d) / "accounts.json"
+            acct.write_text(json.dumps({"accounts": [{"name": "venmo", "kind": "checking", "match": ["venmostatement*"]}]}))
+            import fintrack.web as web_mod
+            from unittest import mock
+            with mock.patch.object(web_mod, "load_accounts", lambda: json.loads(acct.read_text())["accounts"]):
+                code, r = self.call("/api/import", {"filename": "../x/VenmoStatement_October_2026.csv", "content": fixture})
+                self.assertEqual((code, r["account"], r["added"]), (200, "venmo", 3))
+                code, r = self.call("/api/import", {"filename": "VenmoStatement_October_2026.csv", "content": fixture})
+                self.assertEqual((code, r["added"], r["skipped"]), (200, 0, 3))   # same file twice adds nothing
+                self.assertEqual(self.call("/api/import", {"filename": "notes.txt", "content": "hi"})[0], 400)
+                self.assertEqual(self.call("/api/import", {"filename": "a.csv", "content": fixture}, token=False)[0], 401)
+
     def test_transactions_and_unknown_routes(self):
         code, rows = self.call("/api/transactions?month=2026-10&category=Dining")
         self.assertEqual((code, len(rows)), (200, 1))
