@@ -33,6 +33,10 @@ def _complete_months(conn: sqlite3.Connection, months: int) -> list:
 def build(conn: sqlite3.Connection, months: int = 6, notes_path: Path | None = None,
           portfolio_config: dict | None = None, positions_dir: Path | None = None) -> str:
     out = ["# Financial profile", ""]
+    span_row = conn.execute("SELECT MIN(date) AS a, MAX(date) AS b FROM transactions").fetchone()
+    if span_row and span_row["a"]:
+        out += [f"Ledger covers {span_row['a']} to {span_row['b']}. With under two full months of data, "
+                "the averages below are thin; rely on the current-month figures.", ""]
     flows = _complete_months(conn, months)
     if flows:
         span = f"{flows[0]['month']} to {flows[-1]['month']}"
@@ -62,7 +66,9 @@ def build(conn: sqlite3.Connection, months: int = 6, notes_path: Path | None = N
     current = an.latest_month(conn)
     if current:
         cats = an.spending_by_category(conn, current)
+        month_flow = next((f for f in an.monthly_cashflow(conn) if f["month"] == current), None)
         out += [f"## This month so far ({current})",
+                f"- Income so far: {money(month_flow['income']) if month_flow else money(0)}",
                 f"- Spent: {money(sum(v for _, v, _ in cats))}"]
         for c, cur, base in an.category_anomalies(conn, current):
             out.append(f"- {c} is running high: {money(cur)} vs usual {money(base)}")
