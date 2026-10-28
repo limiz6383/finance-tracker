@@ -78,6 +78,9 @@ Venmo and Bilt can't be pulled automatically. For those, install the month-end h
 bash scripts/install-monthly.sh    # macOS: reminder on the 1st at 9:00, and auto-import of anything dropped in data/inbox
 ```
 
+If Venmo emails you the monthly statement as a CSV, `bash scripts/install-mail-rule.sh` installs a script for a
+Mail rule that saves it into `data/inbox` for you (needs the Mail app; the steps to create the rule are printed).
+
 On the 1st you get a notification and the inbox folder opens; download last month's Venmo and Bilt CSVs
 into it and they import on their own. If the jobs don't run and your repo is in Desktop or Documents,
 macOS may be blocking them: give `/bin/bash` Full Disk Access in System Settings, or move the repo.
