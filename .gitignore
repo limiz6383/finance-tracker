@@ -1,5 +1,12 @@
 .DS_Store
-.automation/logs/
+
+# Personal notes and the automations that point at them live in private/ (not tracked).
+/context.md
+/task.md
+/personal-finance-plan.md
+/dashboard-vision-review.md
+/market-sector-research.md
+/.automation/
 
 # Private data never goes in git. This repo is meant to become a public tool.
 data/

@@ -93,8 +93,7 @@ every API call, JSON-only POSTs, strict Content-Security-Policy.
 - `data/`, `private/`, `*.db`, `.env`, and bank export files are gitignored. Only
   synthetic fixtures under `tests/fixtures/` are tracked.
 - Credentials (later, e.g. a SimpleFIN token) come from environment variables, never files in git.
-- **Known issue:** the personal notes already in this repo (`context.md`, `task.md`,
-  `personal-finance-plan.md`, `dashboard-vision-review.md`, `market-sector-research.md`,
-  `.automation/`) contain personal figures and paths and are in git history. The repo is
-  private, so nothing has leaked. Before publishing, either move them out and publish a
-  fresh repo containing only the tool (simplest), or rewrite history.
+- Personal notes (`context.md`, `task.md`, `personal-finance-plan.md`, `dashboard-vision-review.md`,
+  `market-sector-research.md`, `.automation/`) are no longer tracked. They may still exist in this
+  repo's git history, so publish with `scripts/export-public.sh`, which builds a fresh one-commit copy
+  of the tool instead of pushing this history.
