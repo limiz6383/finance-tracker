@@ -4,7 +4,8 @@ A small stdlib HTTP server bound to 127.0.0.1 only. Because the page shows your 
 - it refuses requests whose Host isn't localhost (blocks DNS-rebinding),
 - every /api call needs a random per-run token that only the served page knows,
 - POSTs must be JSON (so other websites can't send them cross-origin).
-Nothing is sent anywhere except chat messages, which go to Anthropic via Claude Code.
+Nothing is sent anywhere except chat messages and advisor runs, which go to Anthropic via Claude
+Code, and ticker symbols, which go to the price feeds (market.py).
 """
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from . import categorize as cz
-from . import chat, dashboard, pdfimport
+from . import advisor, chat, dashboard, pdfimport
 from . import networth as nw
 from .db import connect
 from .importers import ParsedTx
@@ -34,8 +35,11 @@ MAX_BODY = 64 * 1024
 MAX_UPLOAD = 16 * 1024 * 1024
 
 
-def make_server(db_path=None, port: int = 8765, ask=chat.ask, read_pdf=pdfimport.read_statement) -> ThreadingHTTPServer:
+def make_server(db_path=None, port: int = 8765, ask=chat.ask, read_pdf=pdfimport.read_statement,
+                advise_runner=None, advice_facts=None, reports=None) -> ThreadingHTTPServer:
     token = secrets.token_urlsafe(24)
+    job = advisor.Job(advise_runner)
+    advice_facts = advice_facts or advisor.build_facts
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "fintrack"
@@ -143,6 +147,25 @@ def make_server(db_path=None, port: int = 8765, ask=chat.ask, read_pdf=pdfimport
             result = import_rows(conn, parsed, account, kind, str(body.get("filename", "statement.pdf"))[:100], "pdf")
             return self._json(200, {"ok": True, "account": account, "added": result.added, "skipped": result.skipped})
 
+        def _advice(self, conn):
+            """Live numbers (holdings with gains, trends, signals) plus the last saved advisor run."""
+            try:
+                facts = advice_facts(conn)
+                facts_error = None
+            except Exception as e:  # a price feed being down shouldn't break the page
+                facts, facts_error = None, f"Couldn't compute the advisor numbers: {e}"
+            live = None
+            if facts:
+                live = {k: facts[k] for k in ("as_of", "cash", "sleeves", "equity_comp", "signals", "rules")}
+                live["positions"] = facts["portfolio"]["positions"]
+                live["total_cents"] = facts["portfolio"]["total_cents"]
+                live["market"] = {g: facts["market"].get(g, {}) for g in ("held", "watchlist", "sectors", "benchmarks")}
+                live["market_errors"] = facts["market"].get("errors", {})
+            latest = advisor.load_latest(reports)
+            return self._json(200, {"live": live, "error": facts_error, "job": job.status(),
+                                    "latest": {"generated_at": latest["generated_at"], "web": latest.get("web", True),
+                                               "advice": latest["advice"]} if latest else None})
+
         # -- routes
         def do_GET(self):
             if not self._host_ok():
@@ -164,6 +187,8 @@ def make_server(db_path=None, port: int = 8765, ask=chat.ask, read_pdf=pdfimport
                     return self._json(200, dashboard.summary(conn, q.get("month")))
                 if url.path == "/api/transactions" and q.get("month"):
                     return self._json(200, dashboard.transactions(conn, q["month"], q.get("category")))
+                if url.path == "/api/advice":
+                    return self._advice(conn)
             finally:
                 conn.close()
             self._json(404, {"error": "not found"})
@@ -200,6 +225,9 @@ def make_server(db_path=None, port: int = 8765, ask=chat.ask, read_pdf=pdfimport
                     changed = cz.remember_merchant(conn, merchant, category)
                     conn.commit()
                     return self._json(200, {"ok": True, "changed": changed})
+                if self.path == "/api/advise":
+                    started = job.start(lambda: connect(db_path), web=body.get("web", True) is not False)
+                    return self._json(202, {"ok": True, "started": started, "job": job.status()})
                 if self.path == "/api/chat":
                     message = str(body.get("message", "")).strip()
                     if not message:

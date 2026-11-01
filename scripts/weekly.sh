@@ -16,6 +16,10 @@ RC=$?
 if [ -f "$REPO/data/portfolio.json" ]; then
   bash "$REPO/scripts/briefing.sh" >> "$OUT" 2>&1 || RC=1
 fi
+# Trading advisor: news-aware buy/sell/rebalance ideas, shown on the dashboard (needs Claude Code).
+if [ -f "$REPO/data/portfolio.json" ] && command -v "${CLAUDE_BIN:-claude}" >/dev/null 2>&1; then
+  /usr/bin/env python3 -m fintrack advise >> "$OUT" 2>&1 || RC=1
+fi
 
 # Keep the last 26 weekly reports.
 ls -1t "$REPORTS"/weekly-*.txt 2>/dev/null | tail -n +27 | while read -r f; do rm -f "$f"; done

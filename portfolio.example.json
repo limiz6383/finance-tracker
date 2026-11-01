@@ -1,14 +1,32 @@
 {
-  "_comment": "Copy to data/portfolio.json (gitignored). Positions exports go in data/positions/. 'manual_holdings' covers accounts with no export (values in dollars).",
+  "_comment": "Copy to data/portfolio.json (gitignored). Positions exports go in data/positions/. 'manual_holdings' covers accounts with no export (values in dollars). 'equity_comp' and 'advisor' feed `fintrack advise`.",
   "policy": "100% equity, global, small-cap and emerging-market tilts, 40+ year horizon. No leveraged ETFs, no single-stock concentration, no sector bets, no crypto in retirement accounts.",
   "targets": {"SCHX": 40, "SCHF": 20, "SCHA": 25, "SCHE": 15},
   "targets_accounts": ["roth"],
   "rebalance_band_pp": 5,
   "asset_classes": {
     "SCHX": "US large cap", "SCHA": "US small cap", "SCHF": "International developed",
-    "SCHE": "Emerging markets", "FXAIX": "US large cap", "SPAXX": "Cash", "CASH": "Cash"
+    "SCHE": "Emerging markets", "FXAIX": "US large cap", "SPAXX": "Cash", "CASH": "Cash",
+    "MSFT": "Single stock", "NVDA": "Single stock", "SMH": "Sector: semiconductors"
   },
   "manual_holdings": [
     {"account": "Example Roth IRA", "symbol": "SCHA", "value": 1000.00}
-  ]
+  ],
+  "equity_comp": [
+    {"symbol": "MSFT", "type": "RSU", "employer": true, "note": "Example grant: replace with your vest schedule",
+     "vests": [{"date": "2027-03-15", "value": 7500}, {"date": "2027-09-15", "value": 7500},
+               {"date": "2028-03-15", "value": 7500}, {"date": "2028-09-15", "value": 7500}]}
+  ],
+  "advisor": {
+    "risk_tolerance": "very high",
+    "horizon_years": 40,
+    "satellite_max_pct": 20,
+    "single_stock_max_pct": 10,
+    "employer_stock_max_pct": 15,
+    "emergency_fund_months": 4,
+    "invest_share_of_surplus": 0.5,
+    "min_trade": 100,
+    "watchlist": ["NVDA", "SMH", "ITA", "XLE"],
+    "planned_expenses": [{"what": "Example: winter trip", "date": "2026-12-20", "amount": 3000}]
+  }
 }

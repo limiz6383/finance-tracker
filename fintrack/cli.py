@@ -134,6 +134,81 @@ def cmd_portfolio(conn, args):
                   f"({d['drift_pp']:+.1f}pp, {money(d['rebalance_cents'])} to target){flag}")
 
 
+def _pct(v):
+    return "    --" if v is None else f"{v:+6.1f}%"
+
+
+def cmd_market(conn, args):
+    """Price trends for your holdings (or the symbols given), sectors and benchmarks."""
+    from . import market
+    from . import portfolio as pf
+    if args.symbols:
+        held, groups = [s.upper() for s in args.symbols], ("held",)
+        snap = market.snapshot(held)
+        snap = {"held": snap["held"], "errors": snap["errors"]}
+    else:
+        config = pf.load_config()
+        held = [p["symbol"] for p in pf.analyze(pf.load_holdings(config), config)["positions"]]
+        snap = market.snapshot(held, (config.get("advisor") or {}).get("watchlist", []))
+        groups = ("held", "watchlist", "sectors", "benchmarks")
+    for g in groups:
+        rows = snap.get(g) or {}
+        if not rows:
+            continue
+        print(f"\n{g.title()}" + ("  (sorted by 3-month return)" if g == "sectors" else ""))
+        print(f"  {'':<6} {'price':>10} {'1m':>7} {'3m':>7} {'1y':>7} {'vs200d':>7} {'off high':>8}  trend")
+        items = sorted(rows.items(), key=lambda x: -(x[1].get("return_3m_pct") or -999)) if g == "sectors" else rows.items()
+        for sym, m in items:
+            print(f"  {sym:<6} {m['price']:>10.2f} {_pct(m['return_1m_pct'])} {_pct(m['return_3m_pct'])} "
+                  f"{_pct(m['return_1y_pct'])} {_pct(m['vs_sma200_pct'])} {_pct(m['from_52w_high_pct']):>8}  "
+                  f"{m['trend']}{'  ' + m['name'] if m.get('name') else ''}")
+    for sym, err in snap.get("errors", {}).items():
+        print(f"  (no prices for {sym}: {err})", file=sys.stderr)
+
+
+def cmd_advise(conn, args):
+    """Buy / sell / rebalance ideas from your holdings, goals, trends and the news. Informational only."""
+    import json
+    from . import advisor, chat
+    facts = advisor.build_facts(conn)
+    if args.facts:
+        print(json.dumps(facts, indent=1))
+        return 0
+    if args.signals or not (facts["portfolio"]["positions"] or facts["equity_comp"]["grants"]):
+        for s in facts["signals"]:
+            print(f"[{s['level']}] {s['title']}\n        {s['detail']}")
+        if not facts["signals"]:
+            print("No signals. Holdings come from data/positions/ (Fidelity positions CSV) and data/portfolio.json.")
+        return 0
+    print("Researching the news and building suggestions with Claude Code (a few minutes)...", file=sys.stderr)
+    try:
+        result = advisor.run(conn, web=not args.no_web, facts=facts)
+    except (advisor.AdvisorError, chat.ChatError) as e:
+        print(e, file=sys.stderr)
+        return 1
+    a = result["advice"]
+    print(a["disclaimer"] + "\n")
+    if a["market_view"]["summary"]:
+        print(a["market_view"]["summary"] + "\n")
+    for s in a["suggestions"]:
+        amt = f" ${s['amount_usd']:,.0f}" if s["amount_usd"] else ""
+        print(f"{s['action'].upper()} {s['symbol']}{amt}  [{s['sleeve'] or '-'}, {s['confidence'] or '?'} confidence]")
+        print(f"  {s['thesis']}")
+        if s["timing"]:
+            print(f"  When: {s['timing']}" + (f"; trigger: {s['trigger']}" if s["trigger"] else ""))
+        for r in s["reasoning"]:
+            print(f"  - {r}")
+        for r in s["risks"]:
+            print(f"  risk: {r}")
+        for c in s["checks"]:
+            print(f"  {'BLOCKED' if c['level'] == 'block' else 'check'}: {c['text']}")
+        for u in s["sources"]:
+            print(f"  {u}")
+        print()
+    print(f"Saved to {advisor.REPORTS / 'advice-latest.json'}")
+    return 0
+
+
 def cmd_check_briefing(conn, args):
     import json
     from . import briefing
@@ -395,6 +470,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--config", default=None, help="default data/portfolio.json")
     s.add_argument("--positions", default=None, help="folder of positions exports (default data/positions)")
     s.set_defaults(fn=cmd_portfolio)
+
+    s = sub.add_parser("market", help="price trends for your holdings, sectors and benchmarks (no API key)")
+    s.add_argument("symbols", nargs="*", help="look up these tickers instead")
+    s.set_defaults(fn=cmd_market)
+
+    s = sub.add_parser("advise", help="trading advisor: buy/sell/rebalance ideas with reasoning (informational)")
+    s.add_argument("--no-web", action="store_true", help="skip news research; use your numbers and trends only")
+    s.add_argument("--signals", action="store_true", help="only the rule-based signals; doesn't call Claude")
+    s.add_argument("--facts", action="store_true", help="print the facts the advisor would see, as JSON")
+    s.set_defaults(fn=cmd_advise)
 
     s = sub.add_parser("check-briefing", help="reject a briefing with unsourced numbers or no disclaimer")
     s.add_argument("file")

@@ -10,7 +10,7 @@ git clone https://github.com/limiz6383/finance-tracker.git && cd finance-tracker
 git checkout claude/project-thread-s746yi
 python3 -m fintrack demo                 # builds demo-data/ from the synthetic test files
 export FINTRACK_DATA="$PWD/demo-data"    # this terminal now uses the fake data
-python3 -m fintrack ui                   # dashboard + chat in your browser
+python3 -m fintrack ui                   # dashboard + chat + advisor in your browser (demo uses synthetic prices)
 python3 -m fintrack report               # or stay in the terminal
 python3 -m fintrack ask "should I buy a $400 jacket?"   # terminal chat; needs Claude Code installed
 unset FINTRACK_DATA                      # back to your real data/ folder
@@ -108,6 +108,39 @@ If Claude Code is installed, the weekly job also writes a market and policy brie
 `data/reports/briefing-<date>.md`. It is informational only, not financial advice, and a
 checker rejects any briefing containing a number that is neither computed from your
 holdings nor backed by a cited source.
+
+## Trading advisor
+
+The **Advisor** card on the dashboard (or `python3 -m fintrack advise`) suggests what to buy, sell, trim or
+rebalance, and when, from your holdings, cash flow, goals, price trends and the week's news. Every
+suggestion shows its reasoning, what would make it wrong, its sources, and the checks it passed or failed.
+It is informational only, not financial advice, and it never trades.
+
+1. **Holdings with cost basis.** Fidelity has no public API. Download the positions CSV
+   (Fidelity.com > Accounts & Trade > Portfolio > Positions > Download) into `data/positions/`; it carries
+   quantity, cost basis and gain/loss. If SimpleFIN reports holdings for an account, `fintrack sync`
+   saves them there for you (`data/positions/simplefin-*.json`).
+2. **Equity comp and goals.** Put RSU vests under `equity_comp` in `data/portfolio.json` (see
+   `portfolio.example.json`), plus an `advisor` block: risk tolerance, how much of your portfolio may go to
+   satellite picks (sector and theme bets) outside your core index funds, single-stock and employer-stock
+   caps, emergency fund months, how much of your monthly surplus to invest, watchlist, planned expenses.
+   Goals and preferences in your own words go in `data/me.md`.
+3. **Market trends.** `python3 -m fintrack market` pulls daily prices (Yahoo, Stooq as fallback, no key,
+   cached per day in `data/market/`) for holdings, watchlist, sector ETFs and benchmarks, and computes
+   returns, distance from the 52-week high, 200-day trend, volatility and strength vs the S&P 500. Only
+   ticker symbols are sent.
+4. **Signals.** `python3 -m fintrack advise --signals` lists rule-based flags with no AI: cash above your
+   emergency fund, drift, employer-stock concentration (unvested RSUs included), upcoming vests,
+   tax-loss and big-gain lots in taxable accounts, downtrends.
+5. **Suggestions.** `python3 -m fintrack advise` (or "Get new advice") has Claude Code search the web for
+   Fed, inflation, tariff, election and sector news, then answer in a fixed format. Code then checks each
+   idea against your numbers: selling more than you hold or a symbol you don't own is marked failed;
+   buys beyond your investable cash, over your caps, unsourced numbers and wash-sale and tax issues are
+   flagged. Results are saved in `data/reports/advice-<date>.json`, and the chat knows the latest run.
+   `--no-web` skips the news. The weekly job runs it too.
+
+What leaves your machine: ticker symbols to the price feeds; and for `advise`, the computed facts (holdings,
+amounts, cash flow) and `data/me.md` go to Anthropic through Claude Code, like the chat.
 
 ## Purchase chat
 

@@ -161,8 +161,23 @@ def build_account_map(payload: dict, existing: list) -> tuple:
     return entries, report
 
 
-def sync(conn: sqlite3.Connection, payload: dict, accounts: list) -> list:
-    """Write a /accounts payload into the ledger. Returns [(sf label, our name or None, added, skipped)]."""
+def save_holdings(sf: dict, name: str, positions_dir: Path) -> Path | None:
+    """Some institutions report holdings (symbol, shares, market value, cost basis) through SimpleFIN.
+    Save them where the portfolio reader looks, replacing the last sync's copy for that account."""
+    holdings = sf.get("holdings") or []
+    if not holdings:
+        return None
+    positions_dir.mkdir(parents=True, exist_ok=True)
+    path = positions_dir / f"simplefin-{re.sub(r'[^A-Za-z0-9_.-]', '_', name)}.json"
+    keep = ("symbol", "description", "shares", "market_value", "cost_basis", "purchase_price", "currency")
+    path.write_text(json.dumps({"account": name, "saved": time.strftime("%Y-%m-%d"),
+                                "holdings": [{k: h.get(k) for k in keep} for h in holdings]}, indent=1))
+    return path
+
+
+def sync(conn: sqlite3.Connection, payload: dict, accounts: list, positions_dir: Path | None = None) -> list:
+    """Write a /accounts payload into the ledger. Returns [(sf label, our name or None, added, skipped)].
+    Holdings, when the institution reports them, go to data/positions/simplefin-<account>.json."""
     cz.seed_default_rules(conn)
     rules = cz.load_rules(conn)
     out = []
@@ -198,6 +213,7 @@ def sync(conn: sqlite3.Connection, payload: dict, accounts: list) -> list:
                 "INSERT OR REPLACE INTO balances(account_id, date, balance_cents) VALUES (?, ?, ?)",
                 (account_id, time.strftime("%Y-%m-%d", time.localtime(int(sf.get("balance-date") or time.time()))),
                  int(round(float(sf["balance"]) * 100))))
+        save_holdings(sf, acct["name"], positions_dir or DATA / "positions")
         out.append((label, acct["name"], added, len(rows) - added))
     cz.link_transfers(conn)
     conn.commit()

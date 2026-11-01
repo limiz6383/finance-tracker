@@ -111,6 +111,35 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .insight .ttl { font-weight: 600; }
 .insight .det { color: var(--ink-2); font-size: 14px; }
 .flag { font-size: 12px; font-weight: 600; margin-left: 6px; }
+/* advisor */
+.adv-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .adv-grid { grid-template-columns: 1fr 1fr; } }
+.adv h3 { font-size: 14px; margin: 16px 0 6px; }
+.adv h3:first-child { margin-top: 0; }
+.sugs { display: grid; gap: 10px; }
+.sug { border: 1px solid var(--ring); border-radius: 10px; padding: 10px 12px; }
+.sug.blocked { opacity: .6; }
+.sug .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.sug .act { font-size: 12px; font-weight: 700; letter-spacing: .4px; border-radius: 6px; padding: 1px 7px; background: var(--wash); }
+.sug .act.buy { color: var(--good-text); } .sug .act.sell { color: var(--crit); }
+.sug .sym { font-weight: 600; }
+.sug .meta { color: var(--ink-2); font-size: 13px; }
+.sug .thesis { margin: 4px 0 0; }
+.sug details { margin-top: 6px; font-size: 14px; }
+.sug summary { cursor: pointer; color: var(--s1); font-size: 13px; }
+.sug ul { margin: 4px 0 6px; padding-left: 20px; }
+.sug .lbl { color: var(--ink-2); font-size: 12px; font-weight: 600; margin-top: 6px; }
+.check { font-size: 13px; color: var(--ink-2); }
+.check.block { color: var(--crit); font-weight: 600; }
+.src a, .adv a { color: var(--s1); overflow-wrap: anywhere; }
+.pill { font-size: 12px; color: var(--ink-2); border: 1px solid var(--ring); border-radius: 999px; padding: 0 8px; white-space: nowrap; }
+.pos { color: var(--good-text); } .neg { color: var(--crit); }
+.div-row { display: grid; grid-template-columns: minmax(90px, 170px) 1fr 64px; align-items: center; gap: 10px; padding: 2px 6px; font-size: 13px; }
+.div-track { position: relative; height: 12px; }
+.div-track .mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--axis); }
+.div-track .b { position: absolute; top: 0; height: 12px; min-width: 2px; }
+.div-track .b.up { left: 50%; background: var(--s1); border-radius: 0 4px 4px 0; }
+.div-track .b.down { right: 50%; background: var(--s2); border-radius: 4px 0 0 4px; }
 /* chat */
 aside.chat { display: flex; flex-direction: column; min-height: 420px; height: 70vh; }
 @media (min-width: 1100px) { aside.chat { position: sticky; top: 16px; height: calc(100vh - 32px); } }
@@ -147,6 +176,7 @@ dialog input { background: var(--page); border: 1px solid var(--ring); border-ra
     <button class="btn" id="open-balances" type="button">Update balances</button>
     <button class="btn" id="import-btn" type="button">Import statement</button>
     <input type="file" id="import-file" accept=".csv,.ofx,.qfx,.pdf" multiple hidden>
+    <a class="btn" href="#card-advisor">Advisor</a>
     <a class="btn jump" href="#chat">Ask</a>
     <span class="spacer"></span>
     <span class="muted" id="status"></span>
@@ -167,6 +197,15 @@ dialog input { background: var(--page); border: 1px solid var(--ring); border-ra
         <div class="head"><h2>Analysis</h2><span class="sub">computed from your data</span><span class="spacer"></span>
           <button class="btn small primary" id="deep-analysis" type="button">Ask Claude for a full analysis</button></div>
         <div id="insights" class="insights"></div>
+      </section>
+
+      <section class="card adv" id="card-advisor">
+        <div class="head"><h2>Advisor</h2><span class="sub" id="adv-sub"></span><span class="spacer"></span>
+          <label class="muted" style="font-size:13px"><input type="checkbox" id="adv-web" checked> include news</label>
+          <button class="btn small primary" id="adv-run" type="button">Get new advice</button></div>
+        <p class="banner" id="adv-disclaimer">Informational only, not financial advice. Ideas to research, not orders.</p>
+        <div id="adv-status" class="muted" aria-live="polite" style="margin:8px 0"></div>
+        <div id="adv-body"></div>
       </section>
 
       <section class="card" id="card-needs" hidden>
@@ -788,10 +827,166 @@ $("#deep-analysis").addEventListener("click", () => {
   $("#chat").scrollIntoView({ block: "nearest", behavior: "smooth" });
   send("Give me a full analysis of my finances: what my spending habits say about my lifestyle, where I could improve, how my net worth and investments are doing, and what to focus on next.");
 });
-const CHIPS = ["Where is my money going?", "Where can I cut back?", "Am I on track for my goals?", "Can I afford a $400 purchase?"];
+
+/* ---------- advisor ---------- */
+const adv = { data: null, timer: null };
+const signed = (v, unit = "%") => v == null ? "--" : `${v > 0 ? "+" : ""}${v}${unit}`;
+const cls = v => v == null ? "" : v >= 0 ? "pos" : "neg";
+function link(url, text) { return el("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: text || new URL(url).hostname.replace(/^www\./, "") }); }
+function sources(list) {
+  if (!list || !list.length) return null;
+  const span = el("span", { class: "src" });
+  list.forEach((u, i) => { if (i) span.append(" · "); span.append(link(u)); });
+  return span;
+}
+function bullets(items) { return el("ul", {}, ...items.map(t => el("li", { text: t }))); }
+const ACT = { buy: "buy", add: "buy", trim: "sell", sell: "sell", harvest_loss: "sell" };
+const ACT_LABEL = { buy: "BUY", add: "ADD", trim: "TRIM", sell: "SELL", rebalance: "REBALANCE", harvest_loss: "HARVEST LOSS", hold: "HOLD", watch: "WATCH" };
+
+function renderSuggestion(s) {
+  const blocked = s.checks.some(c => c.level === "block");
+  const meta = [s.sleeve, s.confidence && `${s.confidence} confidence`, s.account].filter(Boolean).join(" · ");
+  const det = el("details", {}, el("summary", { text: "Why, risks and sources" }));
+  if (s.reasoning.length) det.append(el("div", { class: "lbl", text: "Reasoning" }), bullets(s.reasoning));
+  if (s.risks.length) det.append(el("div", { class: "lbl", text: "What would make this wrong" }), bullets(s.risks));
+  if (s.trigger) det.append(el("div", { class: "lbl", text: "Trigger" }), el("div", { text: s.trigger }));
+  if (s.policy_note) det.append(el("div", { class: "lbl", text: "Your policy" }), el("div", { text: s.policy_note }));
+  if (s.sources.length) det.append(el("div", { class: "lbl", text: "Sources" }), sources(s.sources));
+  return el("div", { class: "sug" + (blocked ? " blocked" : "") },
+    el("div", { class: "top" },
+      el("span", { class: "act " + (ACT[s.action] || ""), text: ACT_LABEL[s.action] || s.action }),
+      el("span", { class: "sym", text: s.symbol }),
+      s.amount_usd ? el("span", { text: f0.format(s.amount_usd) }) : null,
+      el("span", { class: "meta", text: meta })),
+    el("p", { class: "thesis", text: s.thesis }),
+    s.timing ? el("div", { class: "meta", text: "When: " + s.timing }) : null,
+    ...s.checks.map(c => el("div", { class: "check " + c.level, text: (c.level === "block" ? "Failed check: " : "Check: ") + c.text })),
+    det);
+}
+
+function divergingRows(entries) {
+  const max = Math.max(5, ...entries.map(([, v]) => Math.abs(v || 0)));
+  return el("div", { class: "rows" }, ...entries.map(([label, v]) => el("div", { class: "div-row" },
+    el("span", { class: "name", text: label, style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }),
+    el("span", { class: "div-track" }, el("span", { class: "mid" }),
+      v == null ? null : el("span", { class: "b " + (v >= 0 ? "up" : "down"), style: `width:${Math.abs(v) / max * 50}%` })),
+    el("span", { class: "num " + cls(v), style: "text-align:right;font-variant-numeric:tabular-nums", text: signed(v) }))));
+}
+
+function renderAdvisor() {
+  const d = adv.data, body = $("#adv-body");
+  if (!d) return;
+  const kids = [];
+  const latest = d.latest, live = d.live;
+  $("#adv-sub").textContent = latest ? `last run ${latest.generated_at.slice(0, 10)}${latest.web ? "" : " (no news)"}` : "not run yet";
+  if (latest) $("#adv-disclaimer").textContent = latest.advice.disclaimer;
+  if (d.error) kids.push(el("p", { class: "muted", text: d.error }));
+
+  if (latest) {
+    const a = latest.advice;
+    if (a.market_view.summary || a.market_view.points.length) {
+      kids.push(el("h3", { text: "Backdrop" }));
+      if (a.market_view.summary) kids.push(el("p", { style: "margin:0 0 6px", text: a.market_view.summary }));
+      if (a.market_view.points.length) kids.push(el("ul", { style: "margin:0;padding-left:20px;font-size:14px" },
+        ...a.market_view.points.map(pt => el("li", {}, pt.text + " ", pt.source ? link(pt.source) : null))));
+    }
+    kids.push(el("h3", { text: "Suggestions" }));
+    kids.push(a.suggestions.length ? el("div", { class: "sugs" }, ...a.suggestions.map(renderSuggestion))
+      : el("p", { class: "empty", text: "No suggestions this time." }));
+    const f = a.funding;
+    if (f && (f.buys_cents || f.sells_cents)) kids.push(el("p", { class: "muted", style: "font-size:13px;margin:8px 0 0",
+      text: `Buys ${usd0(f.buys_cents)}, sells ${usd0(f.sells_cents)}; money available for buys ${usd0(f.available_cents)}${f.fits ? "." : " (over)."}` }));
+    const side = [];
+    if (a.themes.length) {
+      side.push(el("h3", { text: "Themes it is tracking" }));
+      side.push(el("div", { class: "rows" }, ...a.themes.map(t => el("div", { style: "padding:4px 0;border-top:1px solid var(--grid)" },
+        el("div", {}, el("strong", { text: t.name + " " }), el("span", { class: "pill", text: t.stance }),
+          t.affects.length ? el("span", { class: "muted", style: "font-size:13px", text: "  " + t.affects.join(", ") }) : null),
+        el("div", { class: "muted", style: "font-size:14px", text: t.why }), sources(t.sources)))));
+    }
+    if (a.not_doing.length) side.push(el("h3", { text: "Considered and rejected" }), bullets(a.not_doing));
+    if (side.length) kids.push(el("div", {}, ...side));
+  } else {
+    kids.push(el("p", { class: "empty", text: "Click \"Get new advice\" to have Claude research the news and suggest moves for your holdings. It takes a few minutes. The numbers below are already computed from your data." }));
+  }
+
+  if (live) {
+    const grid = el("div", { class: "adv-grid", style: "margin-top:8px" });
+    const left = el("div"), right = el("div");
+    left.append(el("h3", { text: "Signals from your numbers" }));
+    left.append(live.signals.length ? el("div", { class: "insights" }, ...live.signals.map(sg => el("div", { class: "insight" },
+      el("span", { class: "tag " + sg.level }, el("span", { class: "g", text: "●" }), sg.level),
+      el("div", {}, el("div", { class: "ttl", text: sg.title }), el("div", { class: "det", text: sg.detail })))))
+      : el("p", { class: "empty", text: "Nothing stands out." }));
+    const c = live.cash, sl = live.sleeves;
+    left.append(el("h3", { text: "Money to work with" }), dataTable(["", "Amount"], [
+      ["Cash above emergency fund and plans", usd0(c.investable_cash_cents)],
+      ["Investable per month (your share of surplus)", usd0(c.monthly_investable_cents)],
+      ["Emergency fund target", usd0(c.emergency_fund_target_cents)],
+      [`Satellite: ${sl.satellite_pct}% of ${sl.satellite_cap_pct}% cap, room`, usd0(sl.satellite_room_cents)],
+      ...live.equity_comp.vests_next_12m.map(v => [`${v.symbol} vest ${v.date}`, v.value_cents ? usd0(v.value_cents) : `${v.shares} sh`]),
+    ]));
+    const sectors = Object.entries(live.market.sectors).sort((x, y) => (y[1].return_3m_pct ?? -999) - (x[1].return_3m_pct ?? -999));
+    if (sectors.length) {
+      right.append(el("h3", { text: "Sector strength, 3-month return" }));
+      right.append(divergingRows(sectors.map(([sym, m]) => [`${m.name || sym} (${sym})`, m.return_3m_pct])));
+    }
+    const bm = Object.entries(live.market.benchmarks);
+    if (bm.length) {
+      right.append(el("h3", { text: "Markets, 1-year return" }));
+      right.append(divergingRows(bm.map(([sym, m]) => [`${m.name || sym} (${sym})`, m.return_1y_pct])));
+    }
+    grid.append(left, right);
+    kids.push(grid);
+
+    if (live.positions.length) {
+      const mk = live.market.held;
+      kids.push(el("h3", { text: "Holdings and trends" }));
+      const cols = ["Symbol", "Value", "Weight", "Cost basis", "Gain", "3m", "1y", "vs 200-day", "Trend"];
+      const rows = live.positions.map(p => {
+        const m = mk[p.symbol] || {};
+        return [`${p.symbol}${p.sleeve && p.sleeve !== "core" ? " · " + p.sleeve : ""}`, usd0(p.value_cents), `${p.weight_pct}%`,
+          p.cost_basis_cents == null ? "--" : usd0(p.cost_basis_cents),
+          p.unrealized_gain_cents == null ? "--" : `${usd0(p.unrealized_gain_cents)} (${signed(p.unrealized_gain_pct)})`,
+          signed(m.return_3m_pct), signed(m.return_1y_pct), signed(m.vs_sma200_pct), m.trend || "--"];
+      });
+      kids.push(dataTable(cols, rows));
+      const srcs = [...new Set(Object.values(mk).map(m => `${m.source} as of ${m.as_of}`))];
+      if (srcs.length) kids.push(el("p", { class: "muted", style: "font-size:13px;margin:6px 0 0", text: "Prices: " + srcs.join("; ") + "." }));
+      const missing = Object.keys(live.market_errors || {});
+      if (missing.length) kids.push(el("p", { class: "muted", style: "font-size:13px", text: "No prices for: " + missing.join(", ") + "." }));
+    }
+  }
+  body.replaceChildren(...kids);
+}
+
+function advStatus(job) {
+  const st = $("#adv-status"), btn = $("#adv-run");
+  btn.disabled = !!job.running;
+  if (job.running) { st.replaceChildren(el("span", { class: "dots", text: "Researching the news and your holdings (a few minutes)" })); }
+  else if (job.error) st.textContent = job.error;
+  else st.textContent = "";
+}
+
+async function loadAdvice() {
+  try {
+    adv.data = await api("/api/advice");
+    advStatus(adv.data.job); renderAdvisor();
+    clearTimeout(adv.timer);
+    if (adv.data.job.running) adv.timer = setTimeout(loadAdvice, 5000);
+  } catch (e) { $("#adv-status").textContent = e.message; }
+}
+$("#adv-run").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/advise", { method: "POST", body: JSON.stringify({ web: $("#adv-web").checked }) });
+    advStatus(r.job); clearTimeout(adv.timer); adv.timer = setTimeout(loadAdvice, 3000);
+  } catch (e) { $("#adv-status").textContent = e.message; }
+});
+const CHIPS = ["Should I buy or sell anything right now?", "Where is my money going?", "Where can I cut back?", "Am I on track for my goals?", "Can I afford a $400 purchase?"];
 $("#chips").replaceChildren(...CHIPS.map(c => el("button", { class: "btn small", type: "button", text: c, onclick: () => send(c) })));
 
 load();
+loadAdvice();
 </script>
 </body>
 </html>

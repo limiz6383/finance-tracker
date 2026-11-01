@@ -38,7 +38,8 @@ def claude_path() -> str:
 def system_prompt(conn: sqlite3.Connection, months: int = 6, dashboard: bool = False) -> str:
     notes = profile.DEFAULT_NOTES
     text = PROMPT_FILE.read_text().replace("data/me.md", str(notes))
-    return (DASHBOARD_NOTE if dashboard else "") + text + profile.build(conn, months=months)
+    from . import advisor
+    return (DASHBOARD_NOTE if dashboard else "") + text + profile.build(conn, months=months) + advisor.chat_summary()
 
 
 def tool_args() -> list:

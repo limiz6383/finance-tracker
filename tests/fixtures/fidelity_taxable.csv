@@ -1,0 +1,7 @@
+Account Number,Account Name,Symbol,Description,Quantity,Last Price,Last Price Change,Current Value,Today's Gain/Loss Dollar,Today's Gain/Loss Percent,Total Gain/Loss Dollar,Total Gain/Loss Percent,Percent Of Account,Cost Basis Total,Average Cost Basis,Type
+Z00000002,EXAMPLE INDIVIDUAL,MSFT,MICROSOFT CORP,10,$400.00,+$2.00,"$4,000.00",+$20.00,+0.50%,+$1000.00,+33.33%,50.00%,"$3,000.00",$300.00,Cash
+Z00000002,EXAMPLE INDIVIDUAL,NVDA,NVIDIA CORPORATION,8,$150.00,-$1.00,"$1,200.00",-$8.00,-0.66%,-$400.00,-25.00%,15.00%,"$1,600.00",$200.00,Cash
+Z00000002,EXAMPLE INDIVIDUAL,FXAIX,FIDELITY 500 INDEX FUND,10,$200.00,+$1.00,"$2,000.00",+$10.00,+0.50%,+$100.00,+5.26%,25.00%,"$1,900.00",$190.00,Cash
+Z00000002,EXAMPLE INDIVIDUAL,SPAXX**,HELD IN MONEY MARKET,,,,$800.00,,,,,10.00%,,,Cash
+
+"Date downloaded Nov-01-2026 10:00 a.m ET"

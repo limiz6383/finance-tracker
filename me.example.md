@@ -11,6 +11,12 @@
 - 3 to 5 years:
 - Long term:
 
+## Investing
+- Age, risk tolerance, how I feel about big drops:
+- Equity comp (employer, grant size, vest dates; also put the schedule in data/portfolio.json):
+- Themes or sectors I want exposure to, and anything I never want to own:
+- How much of my spare money I want invested vs kept for spending:
+
 ## How I like to spend
 - Things I happily spend on:
 - Things I want to spend less on:

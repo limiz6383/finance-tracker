@@ -88,6 +88,24 @@ account; a daily snapshot builds the history line. The chat is the same Claude C
 `fintrack ask`, with the profile rebuilt each message. Security: Host check, per-run token on
 every API call, JSON-only POSTs, strict Content-Security-Policy.
 
+## 6. Trading advisor (built)
+
+You asked for the dashboard to act more like a wealth manager: market and political context, and when to
+buy or sell based on your portfolio and goals. This deliberately goes beyond section 3, which never names
+trades. The guardrails moved, they didn't disappear:
+
+- **Core and satellite.** Core index funds keep your written targets and get new money and rebalancing.
+  Sector and theme ideas (following booming sectors and policy trends) go in a satellite sleeve capped
+  by `advisor.satellite_max_pct`, so a wrong call can't sink the plan.
+- **Numbers are computed, not generated.** Holdings, gains, taxes, cash available, concentration and
+  trends come from `portfolio.py`, `market.py` and `advisor.py`; Claude only reasons over them and the news.
+- **Checked output.** `advisor.validate` fails ideas that contradict your holdings and flags breaches
+  of your caps, cash you don't have, tax and wash-sale issues and unsourced numbers. Reasoning and sources
+  are always shown. Nothing trades.
+
+Next: lot-level purchase dates (Fidelity's lot export) for short vs long-term gains, an outcome log that
+scores past suggestions against what prices did, and alerts when a trigger in a suggestion fires.
+
 ## Privacy
 
 - `data/`, `private/`, `*.db`, `.env`, and bank export files are gitignored. Only
