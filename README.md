@@ -116,10 +116,16 @@ rebalance, and when, from your holdings, cash flow, goals, price trends and the 
 suggestion shows its reasoning, what would make it wrong, its sources, and the checks it passed or failed.
 It is informational only, not financial advice, and it never trades.
 
-1. **Holdings with cost basis.** Fidelity has no public API. Download the positions CSV
-   (Fidelity.com > Accounts & Trade > Portfolio > Positions > Download) into `data/positions/`; it carries
-   quantity, cost basis and gain/loss. If SimpleFIN reports holdings for an account, `fintrack sync`
-   saves them there for you (`data/positions/simplefin-*.json`).
+1. **Holdings with cost basis, without downloading files.** Fidelity has no public API for individuals,
+   so use SnapTrade, a read-only aggregator with a Fidelity connection and a free personal tier:
+   get a client id and consumer key from your SnapTrade Personal account, then
+   `python3 -m fintrack snaptrade-setup CLIENT_ID CONSUMER_KEY`, open the link it prints and sign in to
+   Fidelity on Fidelity's own page. After that `snaptrade-sync` (also run by `sync`, `weekly` and `advise`)
+   keeps `data/positions/snaptrade-*.json` current. Fidelity must approve your SnapTrade app first
+   (about 2 business days), and workplace 401(k) accounts may not be covered; for those, or any account
+   it can't see, download the positions CSV (Fidelity.com > Portfolio > Positions > Download) into
+   `data/positions/`. SimpleFIN holdings are also read if your institution reports them. Use one source
+   per account or it is counted twice. Secrets are in `data/snaptrade.json` (gitignored, owner-only).
 2. **Equity comp and goals.** Put RSU vests under `equity_comp` in `data/portfolio.json` (see
    `portfolio.example.json`), plus an `advisor` block: risk tolerance, how much of your portfolio may go to
    satellite picks (sector and theme bets) outside your core index funds, single-stock and employer-stock
@@ -139,7 +145,7 @@ It is informational only, not financial advice, and it never trades.
    flagged. Results are saved in `data/reports/advice-<date>.json`, and the chat knows the latest run.
    `--no-web` skips the news. The weekly job runs it too.
 
-What leaves your machine: ticker symbols to the price feeds; and for `advise`, the computed facts (holdings,
+What leaves your machine: ticker symbols to the price feeds; SnapTrade sees your connected accounts (read-only); and for `advise`, the computed facts (holdings,
 amounts, cash flow) and `data/me.md` go to Anthropic through Claude Code, like the chat.
 
 ## Purchase chat

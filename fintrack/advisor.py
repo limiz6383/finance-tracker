@@ -485,7 +485,10 @@ def points_from(raw) -> list:
 # ---------------------------------------------------------------- run / store
 
 def run(conn: sqlite3.Connection, web: bool = True, timeout: int = 900, call=None, facts: dict | None = None) -> dict:
-    facts = facts or build_facts(conn)
+    if facts is None:
+        from . import snaptrade
+        snaptrade.refresh_if_configured()
+        facts = build_facts(conn)
     if not facts["portfolio"]["positions"] and not facts["equity_comp"]["grants"]:
         raise AdvisorError("No holdings yet. Put a Fidelity positions CSV in data/positions/ (or sync SimpleFIN) first.")
     text = (call or _call_claude)(prompt(facts, _notes(), _previous_summary()), timeout, web)

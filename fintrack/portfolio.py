@@ -3,7 +3,8 @@
 Inputs (all private, under data/):
 - positions exports from brokers (Fidelity, Schwab, or anything with Symbol + Current/Market Value columns)
   in data/positions/
-- holdings saved by `fintrack sync` when SimpleFIN returns them (data/positions/simplefin-*.json)
+- holdings saved by `fintrack sync` when SimpleFIN returns them (data/positions/simplefin-*.json), or by
+  `fintrack snaptrade-sync` (data/positions/snaptrade-*.json): no CSV download needed
 - data/portfolio.json: your written policy, target weights, and any holdings with no export
   (template: portfolio.example.json)
 
@@ -101,7 +102,7 @@ def parse_positions(path: str | Path) -> list:
 
 
 def parse_simplefin_holdings(path: str | Path) -> list:
-    """Holdings saved by `fintrack sync` from SimpleFIN (only some institutions report them)."""
+    """Holdings saved by `fintrack sync` (SimpleFIN) or `snaptrade-sync` as JSON: {account, holdings: [...]}."""
     data = json.loads(Path(path).read_text())
     out = []
     for h in data.get("holdings", []):
@@ -131,7 +132,7 @@ def load_holdings(config: dict, positions_dir: str | Path | None = None) -> list
     if d.is_dir():
         for p in sorted(d.glob("*.csv")):
             holdings.extend(parse_positions(p))
-        for p in sorted(d.glob("simplefin-*.json")):
+        for p in sorted([*d.glob("simplefin-*.json"), *d.glob("snaptrade-*.json")]):
             holdings.extend(parse_simplefin_holdings(p))
     for h in config.get("manual_holdings", []):
         cost = h.get("cost_basis")

@@ -1,0 +1,222 @@
+"""Read-only brokerage holdings through SnapTrade (https://snaptrade.com), so you don't have to
+download a Fidelity positions CSV each time.
+
+Fidelity has no public API for individuals. SnapTrade is an aggregator with a Fidelity connection
+(OAuth, read-only; Fidelity must approve your SnapTrade app, about 2 business days) and a free
+"Personal" tier for your own accounts. It cannot place trades from here: connections are made with
+connectionType "read".
+
+Setup, once:
+  1. Get a clientId and consumerKey from your SnapTrade Personal account.
+  2. python3 -m fintrack snaptrade-setup CLIENT_ID CONSUMER_KEY   (registers you, prints the link
+     where you sign in to Fidelity on Fidelity's own page)
+  3. python3 -m fintrack snaptrade-sync                           (also runs in `sync`, `weekly`, `advise`)
+
+Secrets (client id, consumer key, user id and user secret) live in data/snaptrade.json, owner-only
+and gitignored, or in $FINTRACK_SNAPTRADE_* variables. Holdings are written to
+data/positions/snaptrade-<account>.json in the same shape SimpleFIN holdings use, so the portfolio
+reader needs nothing else. Use one source per account (this or a CSV), or it is counted twice.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+from .paths import DATA
+
+CONFIG_FILE = DATA / "snaptrade.json"
+BASE = "https://api.snaptrade.com"
+API = "/api/v1"
+USER_AGENT = "fintrack/0.1 (+https://github.com/limiz6383/finance-tracker)"
+FIELDS = ("client_id", "consumer_key", "user_id", "user_secret")
+
+
+class SnapTradeError(Exception):
+    pass
+
+
+def load_config(path: Path | None = None) -> dict:
+    path = path or CONFIG_FILE
+    cfg = {}
+    if path.exists():
+        cfg = json.loads(path.read_text())
+    for f in FIELDS:
+        env = os.environ.get(f"FINTRACK_SNAPTRADE_{f.upper()}")
+        if env:
+            cfg[f] = env.strip()
+    return cfg
+
+
+def configured(path: Path | None = None) -> bool:
+    cfg = load_config(path)
+    return all(cfg.get(f) for f in FIELDS)
+
+
+def save_config(cfg: dict, path: Path | None = None) -> Path:
+    path = path or CONFIG_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump({k: cfg[k] for k in FIELDS if cfg.get(k)}, f, indent=1)
+    return path
+
+
+def sign(consumer_key: str, path: str, query: str, body: dict | None) -> str:
+    """HMAC-SHA256 over the canonical JSON of {content, path, query}, base64, per SnapTrade's
+    request-signature rules. `path` includes /api/v1; `query` is exactly what is sent, without '?'."""
+    payload = {"content": body or None, "path": path, "query": query}
+    canonical = json.dumps(payload, separators=(",", ":"), sort_keys=True, ensure_ascii=False)
+    digest = hmac.new(consumer_key.encode(), canonical.encode("utf-8"), hashlib.sha256).digest()
+    return base64.b64encode(digest).decode()
+
+
+def _request(cfg: dict, method: str, path: str, params: dict | None = None, body: dict | None = None,
+             urlopen=urllib.request.urlopen, now=time.time):
+    query = urllib.parse.urlencode({"clientId": cfg["client_id"], "timestamp": int(now()), **(params or {})})
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/json",
+               "Signature": sign(cfg["consumer_key"], API + path, query, body)}
+    data = None
+    if body is not None:
+        data = json.dumps(body, separators=(",", ":")).encode()
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(f"{BASE}{API}{path}?{query}", data=data, method=method, headers=headers)
+    try:
+        with urlopen(req, timeout=60) as resp:
+            return json.load(resp)
+    except urllib.error.HTTPError as e:
+        try:
+            detail = json.loads(e.read()).get("detail") or ""
+        except (ValueError, AttributeError):
+            detail = ""
+        hint = {401: " Check the client id and consumer key.", 403: " Check the client id and consumer key.",
+                503: " The brokerage is still syncing; try again in a minute."}.get(e.code, "")
+        raise SnapTradeError(f"SnapTrade returned HTTP {e.code}. {str(detail)[:200]}{hint}".strip()) from None
+    except urllib.error.URLError as e:
+        raise SnapTradeError(f"Could not reach SnapTrade: {e.reason}") from None
+
+
+def _user(cfg: dict) -> dict:
+    return {"userId": cfg["user_id"], "userSecret": cfg["user_secret"]}
+
+
+def setup(client_id: str, consumer_key: str, user_id: str = "fintrack-owner", path: Path | None = None,
+          urlopen=urllib.request.urlopen) -> dict:
+    """Register the single user (once) and save the secrets. Returns the saved config."""
+    cfg = {"client_id": client_id.strip(), "consumer_key": consumer_key.strip(), "user_id": user_id}
+    reg = _request(cfg, "POST", "/snapTrade/registerUser", body={"userId": user_id}, urlopen=urlopen)
+    if not reg.get("userSecret"):
+        raise SnapTradeError("SnapTrade didn't return a user secret.")
+    cfg["user_secret"] = reg["userSecret"]
+    save_config(cfg, path)
+    return cfg
+
+
+def connect_url(cfg: dict, broker: str | None = "FIDELITY", urlopen=urllib.request.urlopen) -> str:
+    """The link where you sign in to the brokerage (on its own page) and pick which accounts to share.
+    Read-only: the connection type is never 'trade'."""
+    body = {"connectionType": "read"}
+    if broker:
+        body["broker"] = broker
+    res = _request(cfg, "POST", "/snapTrade/login", _user(cfg), body, urlopen=urlopen)
+    url = res.get("redirectURI") or res.get("redirect_uri") or res.get("loginRedirectURI")
+    if not url or not str(url).startswith("https://"):
+        raise SnapTradeError("SnapTrade didn't return a connection link.")
+    return url
+
+
+def _num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _position(p: dict) -> dict | None:
+    sym = p.get("symbol") or {}
+    inner = sym.get("symbol") if isinstance(sym.get("symbol"), dict) else sym
+    ticker = str(inner.get("raw_symbol") or inner.get("symbol") or "").strip().upper()
+    units, price = _num(p.get("units")), _num(p.get("price"))
+    if not ticker or not units or price is None:
+        return None
+    avg = _num(p.get("average_purchase_price"))
+    value = round(units * price, 2)
+    return {"symbol": ticker, "description": str(inner.get("description") or "")[:80], "shares": units,
+            "market_value": value, "cost_basis": round(units * avg, 2) if avg else None,
+            "purchase_price": avg, "currency": ((p.get("currency") or {}).get("code")
+                                                if isinstance(p.get("currency"), dict) else p.get("currency"))}
+
+
+def _cash(acct: dict) -> float | None:
+    bal = acct.get("balance") or {}
+    total = bal.get("total") or {}
+    return _num(total.get("amount")) if isinstance(total, dict) else None
+
+
+def fetch_holdings(cfg: dict, urlopen=urllib.request.urlopen) -> list:
+    """[{account, institution, holdings: [...]}] for every connected account."""
+    accounts = _request(cfg, "GET", "/accounts", _user(cfg), urlopen=urlopen)
+    out = []
+    for a in accounts if isinstance(accounts, list) else []:
+        if not a.get("id"):
+            continue
+        raw = _request(cfg, "GET", f"/accounts/{a['id']}/positions", _user(cfg), urlopen=urlopen)
+        holdings = [h for h in (_position(p) for p in raw if isinstance(p, dict)) if h]
+        bals = _request(cfg, "GET", f"/accounts/{a['id']}/balances", _user(cfg), urlopen=urlopen)
+        cash = sum(_num(b.get("cash")) or 0 for b in bals if isinstance(b, dict)) if isinstance(bals, list) else 0
+        if cash > 0:
+            holdings.append({"symbol": "CASH", "description": "Cash", "shares": None, "market_value": round(cash, 2),
+                             "cost_basis": None, "purchase_price": None, "currency": None})
+        label = " ".join(x for x in (a.get("institution_name"), a.get("name") or a.get("meta", {}).get("type"),
+                                     ("..." + str(a["number"])[-4:]) if a.get("number") else "") if x)
+        out.append({"account": label or str(a["id"]), "id": a["id"], "holdings": holdings})
+    return out
+
+
+def sync(positions_dir: Path | None = None, cfg: dict | None = None, urlopen=urllib.request.urlopen) -> list:
+    """Replace data/positions/snaptrade-*.json with the current holdings. Returns [(account, count)].
+    Nothing is written if SnapTrade returns no accounts, so a failed link can't wipe good data."""
+    cfg = cfg or load_config()
+    if not all(cfg.get(f) for f in FIELDS):
+        raise SnapTradeError("SnapTrade isn't set up. Run: python3 -m fintrack snaptrade-setup CLIENT_ID CONSUMER_KEY")
+    accounts = fetch_holdings(cfg, urlopen)
+    if not accounts:
+        raise SnapTradeError("No brokerage accounts are connected yet. Run: python3 -m fintrack snaptrade-link")
+    d = Path(positions_dir or DATA / "positions")
+    d.mkdir(parents=True, exist_ok=True)
+    keep = {}
+    for a in accounts:
+        name = re.sub(r"[^A-Za-z0-9_.-]", "_", a["account"])
+        path = d / f"snaptrade-{name}.json"
+        path.write_text(json.dumps({"account": a["account"], "saved": time.strftime("%Y-%m-%d"),
+                                    "holdings": a["holdings"]}, indent=1))
+        keep[path.name] = len(a["holdings"])
+    for old in d.glob("snaptrade-*.json"):  # an account you disconnected shouldn't linger
+        if old.name not in keep:
+            old.unlink()
+    return [(a["account"], len(a["holdings"])) for a in accounts]
+
+
+def refresh_if_configured(max_age_hours: float = 12, positions_dir: Path | None = None,
+                          urlopen=urllib.request.urlopen) -> str | None:
+    """Keep holdings fresh before an advisor run. Returns a short note on failure, else None.
+    Never raises: stale holdings are better than no advice."""
+    if not configured():
+        return None
+    d = Path(positions_dir or DATA / "positions")
+    files = list(d.glob("snaptrade-*.json"))
+    if files and time.time() - max(f.stat().st_mtime for f in files) < max_age_hours * 3600:
+        return None
+    try:
+        sync(positions_dir, urlopen=urlopen)
+    except (SnapTradeError, OSError, ValueError) as e:
+        return f"Couldn't refresh holdings from SnapTrade ({e}); using the last saved copy."
+    return None
