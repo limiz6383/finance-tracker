@@ -51,6 +51,7 @@ DEFAULTS = {
     "invest_share_of_surplus": 0.5,  # of the average monthly surplus; the rest stays spendable
     "min_trade": 100,
     "long_term_only": True,        # never sell a taxable gain before it is long-term
+    "avoid_loss_sales": True,      # don't sell at a loss; wait for recovery (employer-stock risk is the exception)
     "min_hold_days": 366,          # more than one year
     "max_suggestions": 4,          # fewer, calmer trades
     "holding_since": {},           # {"MSFT": "2024-05-01"}: earliest purchase date, for the long-term check
@@ -213,7 +214,7 @@ def signals(facts: dict) -> list:
         if g is None or lot["tax_treatment"] != "taxable" or not lot["cost_basis_cents"]:
             continue
         pct = 100 * g / lot["cost_basis_cents"]
-        if g <= -20000 and pct <= -5:
+        if g <= -20000 and pct <= -5 and not rules["avoid_loss_sales"]:
             add("tax", "note", f"{lot['symbol']} could be sold for a tax loss",
                 f"{money(-g)} unrealized loss ({pct:.1f}%) in {lot['account']}. Selling realizes it to offset gains; "
                 "rebuying the same fund within 30 days voids it (wash sale).", lot["symbol"])
@@ -284,7 +285,8 @@ def build_facts(conn: sqlite3.Connection, config: dict | None = None, positions_
         "as_of": today.isoformat(),
         "rules": {k: rules[k] for k in ("risk_tolerance", "horizon_years", "satellite_max_pct", "single_stock_max_pct",
                                         "employer_stock_max_pct", "emergency_fund_months", "invest_share_of_surplus",
-                                        "min_trade", "long_term_only", "min_hold_days", "max_suggestions")},
+                                        "min_trade", "long_term_only", "avoid_loss_sales", "min_hold_days",
+                                        "max_suggestions")},
         "holding_since": {**pf.load_acquired(positions_dir),
                           **{k.upper(): str(v) for k, v in rules["holding_since"].items()}},
         "cash": cash, "portfolio": port, "sleeves": sleeves, "equity_comp": eq, "market": market_snapshot,
@@ -444,6 +446,14 @@ def validate(advice: dict, facts: dict) -> dict:
                 lots = [l for l in port["lots"] if l["symbol"] == s["symbol"]]
                 taxable_gain = any(l["tax_treatment"] == "taxable" and (l["unrealized_gain_cents"] or 0) > 0 for l in lots) \
                     and not any(l["tax_treatment"] == "tax-advantaged" for l in lots)
+                all_loss = bool(lots) and all((l["unrealized_gain_cents"] or 0) < 0 for l in lots)
+                if rules["avoid_loss_sales"] and (s["action"] == "harvest_loss" or all_loss):
+                    if s["symbol"] in employer:
+                        checks.append({"level": "warn", "text": "Sells at a loss. Your rule is to avoid that, but this is "
+                                       "employer stock, so concentration risk can outweigh it."})
+                    else:
+                        checks.append({"level": "block", "text": "Sells at a loss, which your rules avoid. "
+                                       "Holding and waiting for a recovery is the plan."})
                 if taxable_gain and s["action"] != "harvest_loss":
                     since = facts.get("holding_since", {}).get(s["symbol"])
                     ok_date = None

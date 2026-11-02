@@ -170,7 +170,7 @@ class FactsTests(unittest.TestCase):
         kinds = {(s["kind"], s["symbol"]) for s in self.f["signals"]}
         self.assertIn(("concentration", "MSFT"), kinds)
         self.assertIn(("vest", "MSFT"), kinds)  # 44 days away
-        self.assertIn(("tax", "NVDA"), kinds)   # $400 loss in a taxable account
+        self.assertNotIn(("tax", "NVDA"), kinds)   # loss in a taxable account: not suggested, you avoid loss sales
         self.assertIn(("trend", "NVDA"), kinds)
         self.assertIn(("trend", "MSFT"), kinds)  # 30% above its 200-day
 
