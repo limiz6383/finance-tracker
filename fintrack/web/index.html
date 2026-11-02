@@ -1117,6 +1117,13 @@ function renderAdvisor() {
         el("div", { class: "muted", style: "font-size:14px", text: t.why }), sources(t.sources)));
       kids.push(disclosure("News and themes behind the advice", ...parts));
     }
+    const ro = a.recovery_outlook || [];
+    if (ro.length) kids.push(el("h3", { text: "Holdings that are down: will they come back?" }),
+      ...ro.map(r => el("div", { class: "insight" },
+        el("span", { class: "chip", text: r.outlook || "unclear" }),
+        el("div", {}, el("div", { class: "ttl", text: r.symbol }), el("div", { class: "det", text: r.why }),
+          r.watch ? el("div", { class: "muted", style: "font-size:13px", text: "Watch: " + r.watch }) : null,
+          sources(r.sources)))));
     if (a.not_doing.length) kids.push(disclosure("Considered and rejected", bullets(a.not_doing)));
   }
   body.replaceChildren(...kids);

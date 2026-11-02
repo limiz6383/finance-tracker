@@ -543,6 +543,9 @@ def validate(advice: dict, facts: dict) -> dict:
         "headline": str(advice.get("headline", "") or "")[:300],
         "suggestions": sorted(clean, key=lambda x: x["priority"])[: max(1, int(rules["max_suggestions"]))],
         "not_doing": [x[:300] for x in _strs(advice.get("not_doing"))][:8],
+        "recovery_outlook": [dict(r, symbol=r["symbol"].upper()[:10]) for r in
+                             points("recovery_outlook", ("symbol", "outlook", "why", "watch"))
+                             if r["symbol"].upper() in held and r["why"]],
         "funding": funding,
     }
 

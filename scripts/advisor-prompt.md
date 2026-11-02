@@ -76,6 +76,10 @@ major outlets. Cite only URLs you opened in this run, never from memory. Attribu
 - Avoid selling at a loss when `rules.avoid_loss_sales` is true: no tax-loss harvesting and no "cut your losses" sells.
   If a holding is down, say hold and wait unless the thesis is broken, and explain why. The exception is employer
   stock when concentration is the problem. Put new money into index funds instead of rotating out of losers.
+- For every holding that is down (below cost, or 20%+ below its 52-week high), add a `recovery_outlook` entry: could it
+  plausibly come back, given its trend, sector, the economy and politics, and its company news? Say what the case
+  rests on, what would change your mind, and when to look again. Since they hold rather than sell losers, this
+  is how they decide whether to keep waiting. A company whose business is broken is "unlikely"; say so plainly.
 - Tell them what to do next, in order. `headline` is the one sentence for "if you only do one thing":
   an action with an amount and a time ("Move $2,000 of MSFT into SCHE inside your Roth this week").
   Give each suggestion a `priority` (1 = do first, each number once), put deadlines first (vests, year-end
@@ -109,6 +113,13 @@ major outlets. Cite only URLs you opened in this run, never from memory. Attribu
       "sources": ["https://... used for this suggestion"],
       "policy_note": "conflict with their written policy or caps, or empty"
     }
+  ],
+  "recovery_outlook": [
+    {"symbol": "TICKER they hold that is down (below cost, or 20%+ under its 52-week high)",
+     "outlook": "likely | possible | unlikely | unclear",
+     "why": "will it plausibly come back? Use its trend numbers, its sector, the macro and political climate and company news; be honest about uncertainty and never promise a recovery",
+     "watch": "what to check or what would change this view (a date, a number, an event)",
+     "sources": ["https://..."]}
   ],
   "not_doing": ["a tempting move you considered and rejected, and why"]
 }

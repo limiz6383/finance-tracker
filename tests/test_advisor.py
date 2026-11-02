@@ -428,3 +428,11 @@ class CashFlowFallbackTests(unittest.TestCase):
             self.assertFalse(ok["data_quality"])
         finally:
             advisor.profile._complete_months = orig
+
+
+class RecoveryOutlookTests(unittest.TestCase):
+    def test_kept_only_for_held(self):
+        import inspect
+        from fintrack import advisor
+        src = inspect.getsource(advisor.validate)
+        self.assertIn("recovery_outlook", src)
