@@ -29,14 +29,12 @@ header.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; mar
 header.top h1 { font-size: 18px; margin: 0 8px 0 0; letter-spacing: .2px; }
 .spacer { flex: 1; }
 a.btn { color: inherit; text-decoration: none; }
-@media (min-width: 1100px) { .jump { display: none; } }
 .btn { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
 .btn:hover { background: var(--wash); }
 .btn.primary { background: var(--s1); border-color: transparent; color: #fff; }
 .btn.small { padding: 3px 9px; font-size: 13px; }
 select.btn { padding-right: 6px; }
-.layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 1100px) { .layout { grid-template-columns: minmax(0, 1fr) 400px; align-items: start; } }
+.layout { display: block; }
 main { display: grid; gap: 16px; min-width: 0; transition: opacity .15s; }
 main.loading { opacity: .55; }
 .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px; min-width: 0; }
@@ -111,6 +109,55 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .insight .ttl { font-weight: 600; }
 .insight .det { color: var(--ink-2); font-size: 14px; }
 .flag { font-size: 12px; font-weight: 600; margin-left: 6px; }
+/* tabs and navigation */
+.panel { display: grid; gap: 16px; } .panel[hidden] { display: none; }
+.mw { display: contents; } .mw[hidden] { display: none; }
+header.top { position: sticky; top: 0; z-index: 10; background: var(--page); margin: 0 -16px 16px; padding: 10px 16px; border-bottom: 1px solid var(--grid); }
+.tabs { display: flex; gap: 4px; }
+.tab { background: none; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; color: var(--ink-2); font-weight: 500; }
+.tab:hover { background: var(--wash); color: var(--ink); }
+.tab[aria-selected="true"], .tab[aria-expanded="true"] { color: var(--ink); background: var(--wash); box-shadow: inset 0 -2px 0 var(--s1); }
+.tab .ico { display: none; }
+.menu { position: relative; }
+.menu summary { list-style: none; cursor: pointer; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu .pop { position: absolute; right: 0; top: calc(100% + 6px); background: var(--surface); border: 1px solid var(--ring); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 6px; display: grid; gap: 2px; min-width: 190px; z-index: 12; }
+.menu .pop button { text-align: left; background: none; border: 0; border-radius: 6px; padding: 8px 10px; cursor: pointer; }
+.menu .pop button:hover { background: var(--wash); }
+@media (max-width: 759px) {
+  body { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--surface); border-top: 1px solid var(--ring);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); justify-content: space-around; }
+  .tab { flex: 1; min-height: 56px; display: grid; justify-items: center; align-content: center; gap: 2px; padding: 4px; font-size: 12px; }
+  .tab .ico { display: block; font-size: 18px; line-height: 1; }
+  .tab[aria-selected="true"], .tab[aria-expanded="true"] { box-shadow: inset 0 2px 0 var(--s1); }
+  header.top { gap: 8px; } header.top h1 { flex: 1 0 auto; }
+  .card .head { flex-wrap: wrap; }
+}
+/* next steps */
+.card.l1 { border-left: 4px solid var(--s1); }
+.card.l1 h2 { font-size: 18px; }
+.headline { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
+.steps { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.step { border: 1px solid var(--ring); border-radius: 10px; padding: 12px; background: var(--page); }
+.step .row1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.step .num { width: 22px; height: 22px; border-radius: 50%; background: var(--s1); color: #fff; font-size: 13px; font-weight: 700;
+  display: inline-grid; place-items: center; flex: none; }
+.step .ttl { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; min-width: 0; }
+.steps > li { min-width: 0; }
+.step .why { margin: 4px 0 0; color: var(--ink-2); }
+.step .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.step.done .ttl { text-decoration: line-through; color: var(--muted); }
+.chip { font-size: 12px; border: 1px solid var(--ring); border-radius: 12px; padding: 1px 8px; color: var(--ink-2); overflow-wrap: anywhere; }
+.chip.warn { border-color: var(--warn); color: var(--ink); background: color-mix(in srgb, var(--warn) 18%, transparent); }
+.chip.when { color: var(--ink); font-weight: 600; }
+.step details { margin-top: 8px; font-size: 14px; }
+.step summary { cursor: pointer; color: var(--s1); font-size: 13px; }
+.step ul { margin: 4px 0 6px; padding-left: 20px; }
+.step .lbl { color: var(--ink-2); font-size: 12px; font-weight: 600; margin-top: 6px; }
+.more-list > summary { cursor: pointer; color: var(--s1); margin-top: 10px; font-size: 14px; }
+.good-box { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 /* advisor */
 .adv-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .adv-grid { grid-template-columns: 1fr 1fr; } }
@@ -141,8 +188,12 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .div-track .b.up { left: 50%; background: var(--s1); border-radius: 0 4px 4px 0; }
 .div-track .b.down { right: 50%; background: var(--s2); border-radius: 4px 0 0 4px; }
 /* chat */
-aside.chat { display: flex; flex-direction: column; min-height: 420px; height: 70vh; }
-@media (min-width: 1100px) { aside.chat { position: sticky; top: 16px; height: calc(100vh - 32px); } }
+aside.chat { display: flex; flex-direction: column; position: fixed; top: 0; right: 0; bottom: 0; z-index: 30;
+  width: min(440px, 100%); border-radius: 12px 0 0 12px; box-shadow: -8px 0 32px rgba(0,0,0,.18);
+  transform: translateX(105%); visibility: hidden; transition: transform .2s, visibility 0s .2s; }
+aside.chat.open { transform: none; visibility: visible; transition: transform .2s; }
+@media (max-width: 759px) { aside.chat { border-radius: 0; padding-bottom: calc(16px + 64px + env(safe-area-inset-bottom)); } }
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 25; }
 .chat .msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
 .msg { max-width: 92%; padding: 9px 12px; border-radius: 12px; overflow-wrap: anywhere; }
 .msg.user { align-self: flex-end; background: var(--s1); color: #fff; white-space: pre-wrap; }
@@ -163,96 +214,113 @@ dialog label { display: grid; grid-template-columns: 1fr 140px; gap: 10px; align
 dialog input { background: var(--page); border: 1px solid var(--ring); border-radius: 8px; padding: 6px 8px; width: 100%; }
 .dots::after { content: ""; animation: dots 1.2s steps(4) infinite; }
 @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
-@media (prefers-reduced-motion: reduce) { .dots::after { animation: none; content: "..."; } main { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .dots::after { animation: none; content: "..."; } main, aside.chat { transition: none; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
     <h1>fintrack</h1>
-    <label class="muted" for="month">Month</label>
-    <select id="month" class="btn"></select>
-    <button class="btn" id="refresh" type="button">Refresh</button>
-    <button class="btn" id="open-balances" type="button">Update balances</button>
-    <button class="btn" id="import-btn" type="button">Import statement</button>
-    <input type="file" id="import-file" accept=".csv,.ofx,.qfx,.pdf" multiple hidden>
-    <a class="btn" href="#card-advisor">Advisor</a>
-    <a class="btn jump" href="#chat">Ask</a>
+    <nav class="tabs" role="tablist" aria-label="Sections" id="tabs">
+      <button class="tab" role="tab" id="tab-home" aria-controls="panel-home" type="button" data-tab="home"><span class="ico" aria-hidden="true">⌂</span>Home</button>
+      <button class="tab" role="tab" id="tab-invest" aria-controls="panel-invest" type="button" data-tab="invest"><span class="ico" aria-hidden="true">↗</span>Invest</button>
+      <button class="tab" role="tab" id="tab-spend" aria-controls="panel-spend" type="button" data-tab="spend"><span class="ico" aria-hidden="true">$</span>Spend</button>
+      <button class="tab" id="open-chat" type="button" aria-expanded="false" aria-controls="chat"><span class="ico" aria-hidden="true">✦</span>Ask</button>
+    </nav>
     <span class="spacer"></span>
-    <span class="muted" id="status"></span>
+    <span class="muted" id="status" aria-live="polite"></span>
+    <span class="mw" id="month-wrap" hidden>
+      <label class="muted" for="month">Month</label>
+      <select id="month" class="btn"></select>
+    </span>
+    <button class="btn" id="refresh" type="button">Refresh</button>
+    <details class="menu" id="data-menu"><summary class="btn">Data</summary>
+      <div class="pop">
+        <button id="open-balances" type="button">Update balances</button>
+        <button id="import-btn" type="button">Import statement</button>
+      </div>
+    </details>
+    <input type="file" id="import-file" accept=".csv,.ofx,.qfx,.pdf" multiple hidden>
   </header>
 
   <div class="layout">
     <main id="main" aria-busy="false">
+      <div class="panel" id="panel-home" role="tabpanel" aria-labelledby="tab-home" tabindex="-1" hidden>
       <section class="kpis" id="kpis" aria-label="Net worth summary"></section>
       <section class="card" id="kpi-detail" aria-live="polite" hidden></section>
-
+      <section class="card l1" id="card-steps-home" aria-labelledby="steps-home-h">
+        <div class="head"><h2 id="steps-home-h">Your next steps</h2><span class="sub" id="steps-home-sub"></span></div>
+        <div id="steps-home"></div>
+      </section>
+      <section class="card" id="card-insights">
+        <div class="head"><h2>Heads up</h2><span class="sub" id="ins-sub"></span></div>
+        <div id="insights" class="insights"></div>
+      </section>
       <section class="card" id="card-networth">
         <div class="head"><h2>Net worth over time</h2><span class="sub" id="nw-sub"></span><span class="spacer"></span>
           <button class="btn small" data-table-toggle="networth" type="button" aria-pressed="false">Table</button></div>
         <div id="nw-chart" class="chart"></div>
       </section>
-
-      <section class="card" id="card-insights">
-        <div class="head"><h2>Analysis</h2><span class="sub">computed from your data</span><span class="spacer"></span>
-          <button class="btn small primary" id="deep-analysis" type="button">Ask Claude for a full analysis</button></div>
-        <div id="insights" class="insights"></div>
-      </section>
-
-      <section class="card adv" id="card-advisor">
-        <div class="head"><h2>Advisor</h2><span class="sub" id="adv-sub"></span><span class="spacer"></span>
+      </div>
+      <div class="panel" id="panel-invest" role="tabpanel" aria-labelledby="tab-invest" tabindex="-1" hidden>
+      <section class="card l1" id="card-steps" aria-labelledby="steps-h">
+        <div class="head"><h2 id="steps-h">Next steps</h2><span class="sub" id="adv-sub"></span><span class="spacer"></span>
           <label class="muted" style="font-size:13px"><input type="checkbox" id="adv-web" checked> include news</label>
           <button class="btn small primary" id="adv-run" type="button">Get new advice</button></div>
         <p class="banner" id="adv-disclaimer">Informational only, not financial advice. Ideas to research, not orders.</p>
         <div id="adv-status" class="muted" aria-live="polite" style="margin:8px 0"></div>
+        <div id="steps-full"></div>
+      </section>
+      <section class="card adv" id="card-advisor">
+        <div class="head"><h2>Your portfolio</h2><span class="sub" id="pf-sub"></span></div>
         <div id="adv-body"></div>
       </section>
-
+      <section class="card" id="card-portfolio">
+        <div class="head"><h2>Targets and mix</h2></div>
+        <div id="portfolio"></div>
+      </section>
+      </div>
+      <div class="panel" id="panel-spend" role="tabpanel" aria-labelledby="tab-spend" tabindex="-1" hidden>
       <section class="card" id="card-needs" hidden>
         <div class="head"><h2>Needs your category</h2><span class="sub" id="needs-sub"></span></div>
         <div id="needs" class="rows"></div>
       </section>
-
       <section class="card" id="card-cashflow">
         <div class="head"><h2>Income and spending</h2><span class="sub">transfers between your accounts excluded</span><span class="spacer"></span>
           <button class="btn small" data-table-toggle="cashflow" type="button" aria-pressed="false">Table</button></div>
         <div class="legend"><span><i style="background:var(--s1)"></i>Income</span><span><i style="background:var(--s2)"></i>Spending</span></div>
         <div id="cf-chart" class="chart"></div>
       </section>
-
       <section class="card" id="card-categories">
         <div class="head"><h2>Where the money went</h2><span class="sub" id="cat-sub"></span></div>
         <div id="cats" class="rows"></div>
         <div id="txns" style="margin-top:12px"></div>
       </section>
-
       <div class="grid2">
         <section class="card"><div class="head"><h2>Recurring charges</h2><span class="sub" id="rec-sub"></span></div><div id="recurring"></div></section>
         <section class="card"><div class="head"><h2>Top merchants</h2><span class="sub" id="mer-sub"></span></div><div id="merchants"></div></section>
       </div>
-
-      <section class="card" id="card-portfolio">
-        <div class="head"><h2>Investments</h2><span class="sub" id="pf-sub"></span></div>
-        <div id="portfolio"></div>
-      </section>
+      </div>
 
       <p class="foot">Informational only, not financial advice. Everything on this page is computed on your computer from your own data.</p>
     </main>
-
-    <aside class="card chat" id="chat" aria-label="Chat">
-      <div class="head"><h2>Ask about your money</h2><span class="spacer"></span>
-        <button class="btn small" id="new-chat" type="button">New chat</button></div>
-      <div class="msgs" id="msgs" aria-live="polite">
-        <div class="msg bot"><p>I know your spending, balances and investments. Ask me whether to buy something, where your money is going, or how a plan would play out.</p></div>
-      </div>
-      <div class="chips" id="chips"></div>
-      <form id="chat-form">
-        <textarea id="chat-input" rows="1" placeholder="Should I buy a $400 jacket?" aria-label="Message"></textarea>
-        <button class="btn primary" id="send" type="submit">Send</button>
-      </form>
-      <div class="foot">Your message and a summary of your finances go to Anthropic through Claude Code to answer. Nothing else leaves this computer.</div>
-    </aside>
   </div>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="card chat" id="chat" aria-label="Chat" role="dialog" aria-modal="false">
+    <div class="head"><h2>Ask about your money</h2><span class="spacer"></span>
+      <button class="btn small" id="new-chat" type="button">New chat</button>
+      <button class="btn small" id="close-chat" type="button" aria-label="Close chat">Close</button></div>
+    <div class="msgs" id="msgs" aria-live="polite">
+      <div class="msg bot"><p>I know your spending, balances, goals and investments. Ask me whether to buy something, what to do next with your portfolio, or how a plan would play out.</p></div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <form id="chat-form">
+      <textarea id="chat-input" rows="1" placeholder="Should I buy a $400 jacket?" aria-label="Message"></textarea>
+      <button class="btn primary" id="send" type="submit">Send</button>
+    </form>
+    <div class="foot">Your message and a summary of your finances go to Anthropic through Claude Code to answer. Nothing else leaves this computer.</div>
+  </aside>
 </div>
 
 <dialog id="pdf">
@@ -288,7 +356,7 @@ dialog input { background: var(--page); border: 1px solid var(--ring); border-ra
 <script>
 "use strict";
 const TOKEN = "__TOKEN__";
-const state = { s: null, kpi: null, month: null, category: null, tables: {}, session: null, busy: false };
+const state = { tab: "home", s: null, kpi: null, month: null, category: null, tables: {}, session: null, busy: false };
 
 /* ---------- helpers ---------- */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -536,10 +604,18 @@ function renderNetWorth(s) {
 }
 
 function renderInsights(s) {
-  const glyph = { good: ["✓", "Good"], watch: ["▲", "Heads up"], note: ["●", "Note"] };
-  $("#insights").replaceChildren(...s.insights.map(i => el("div", { class: "insight" },
-    el("div", { class: "tag " + i.level }, el("span", { class: "g", text: glyph[i.level][0] }), glyph[i.level][1]),
-    el("div", {}, el("div", { class: "ttl", text: i.title }), el("div", { class: "det", text: i.detail })))));
+  const row = i => el("div", { class: "insight" },
+    el("div", { class: "tag " + i.level }, el("span", { class: "g", text: i.level === "watch" ? "▲" : i.level === "good" ? "✓" : "●" }),
+      i.level === "watch" ? "Heads up" : i.level === "good" ? "Good" : "Note"),
+    el("div", {}, el("div", { class: "ttl", text: i.title }), el("div", { class: "det", text: i.detail })));
+  const watch = s.insights.filter(i => i.level === "watch"), rest = s.insights.filter(i => i.level !== "watch");
+  const kids = watch.slice(0, 3).map(row);
+  if (!watch.length) kids.push(el("p", { class: "empty", text: "Nothing needs your attention." }));
+  const more = [...watch.slice(3), ...rest];
+  if (more.length) kids.push(el("details", { class: "more-list" }, el("summary", { text: `${more.length} more observation${more.length > 1 ? "s" : ""}` }),
+    el("div", { class: "insights", style: "margin-top:8px" }, ...more.map(row))));
+  $("#ins-sub").textContent = watch.length ? `${watch.length} to look at` : "all clear";
+  $("#insights").replaceChildren(...kids);
 }
 
 function renderNeeds(s) {
@@ -823,12 +899,59 @@ $("#new-chat").addEventListener("click", () => {
   state.session = null;
   msgs.replaceChildren(el("div", { class: "msg bot" }, el("p", { text: "New chat. What would you like to know?" })));
 });
-$("#deep-analysis").addEventListener("click", () => {
-  $("#chat").scrollIntoView({ block: "nearest", behavior: "smooth" });
-  send("Give me a full analysis of my finances: what my spending habits say about my lifestyle, where I could improve, how my net worth and investments are doing, and what to focus on next.");
+
+/* ---------- navigation ---------- */
+const TABS = ["home", "invest", "spend"];
+const TAB_TITLES = { home: "Home", invest: "Invest", spend: "Spend" };
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+function showTab(name, focus) {
+  if (!TABS.includes(name)) name = "home";
+  state.tab = name;
+  for (const t of TABS) {
+    const on = t === name;
+    $("#panel-" + t).hidden = !on;
+    const b = $("#tab-" + t); b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
+  }
+  document.title = TAB_TITLES[name] + " · fintrack";
+  $("#month-wrap").hidden = name !== "spend";
+  if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+  store("tab", name);
+  if (state.s) requestAnimationFrame(() => { renderNetWorth(state.s); renderCashflow(state.s); });  // charts measure their width when visible
+  if (focus) $("#panel-" + name).focus({ preventScroll: true });
+  window.scrollTo({ top: 0 });
+}
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab, true); });
+$("#tabs").addEventListener("keydown", e => {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key) || !e.target.matches("[data-tab]")) return;
+  const i = TABS.indexOf(state.tab);
+  const j = e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + TABS.length) % TABS.length;
+  e.preventDefault(); showTab(TABS[j]); $("#tab-" + TABS[j]).focus();
+});
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (TABS.includes(h) && h !== state.tab) showTab(h); });
+document.addEventListener("click", e => { const m = $("#data-menu"); if (m.open && !m.contains(e.target)) m.open = false; });
+function goTab(name) { showTab(name, true); }
+
+/* chat drawer */
+let chatOpener = null;
+function openChat(prefill) {
+  chatOpener = document.activeElement;
+  $("#chat").classList.add("open"); $("#scrim").hidden = false; $("#open-chat").setAttribute("aria-expanded", "true");
+  if (prefill) { input.value = prefill; autosize(); }
+  setTimeout(() => input.focus(), 50);
+}
+function closeChat() {
+  $("#chat").classList.remove("open"); $("#scrim").hidden = true; $("#open-chat").setAttribute("aria-expanded", "false");
+  if (chatOpener && chatOpener.focus) chatOpener.focus();
+}
+$("#open-chat").addEventListener("click", () => $("#chat").classList.contains("open") ? closeChat() : openChat());
+$("#close-chat").addEventListener("click", closeChat);
+$("#scrim").addEventListener("click", closeChat);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && $("#chat").classList.contains("open")) closeChat();
+  if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); openChat(); }
 });
 
-/* ---------- advisor ---------- */
+/* ---------- next steps ---------- */
 const adv = { data: null, timer: null };
 const signed = (v, unit = "%") => v == null ? "--" : `${v > 0 ? "+" : ""}${v}${unit}`;
 const cls = v => v == null ? "" : v >= 0 ? "pos" : "neg";
@@ -840,30 +963,90 @@ function sources(list) {
   return span;
 }
 function bullets(items) { return el("ul", {}, ...items.map(t => el("li", { text: t }))); }
-const ACT = { buy: "buy", add: "buy", trim: "sell", sell: "sell", harvest_loss: "sell" };
-const ACT_LABEL = { buy: "BUY", add: "ADD", trim: "TRIM", sell: "SELL", rebalance: "REBALANCE", harvest_loss: "HARVEST LOSS", hold: "HOLD", watch: "WATCH" };
 
-function renderSuggestion(s) {
-  const blocked = s.checks.some(c => c.level === "block");
-  const meta = [s.sleeve, s.confidence && `${s.confidence} confidence`, s.account].filter(Boolean).join(" · ");
-  const det = el("details", {}, el("summary", { text: "Why, risks and sources" }));
-  if (s.reasoning.length) det.append(el("div", { class: "lbl", text: "Reasoning" }), bullets(s.reasoning));
-  if (s.risks.length) det.append(el("div", { class: "lbl", text: "What would make this wrong" }), bullets(s.risks));
-  if (s.trigger) det.append(el("div", { class: "lbl", text: "Trigger" }), el("div", { text: s.trigger }));
-  if (s.policy_note) det.append(el("div", { class: "lbl", text: "Your policy" }), el("div", { text: s.policy_note }));
-  if (s.sources.length) det.append(el("div", { class: "lbl", text: "Sources" }), sources(s.sources));
-  return el("div", { class: "sug" + (blocked ? " blocked" : "") },
-    el("div", { class: "top" },
-      el("span", { class: "act " + (ACT[s.action] || ""), text: ACT_LABEL[s.action] || s.action }),
-      el("span", { class: "sym", text: s.symbol }),
-      s.amount_usd ? el("span", { text: f0.format(s.amount_usd) }) : null,
-      el("span", { class: "meta", text: meta })),
-    el("p", { class: "thesis", text: s.thesis }),
-    s.timing ? el("div", { class: "meta", text: "When: " + s.timing }) : null,
-    ...s.checks.map(c => el("div", { class: "check " + c.level, text: (c.level === "block" ? "Failed check: " : "Check: ") + c.text })),
-    det);
+async function setStep(key, status, reason) {
+  try { await api("/api/step", { method: "POST", body: JSON.stringify({ key, status, reason }) }); await loadAdvice(); }
+  catch (e) { $("#adv-status").textContent = e.message; }
 }
 
+function stepCard(st, n, opts = {}) {
+  const det = el("details", {}, el("summary", { text: "See reasoning" }));
+  if (st.reasoning.length) det.append(el("div", { class: "lbl", text: "Why" }), bullets(st.reasoning));
+  if (st.risks.length) det.append(el("div", { class: "lbl", text: "What would make this wrong" }), bullets(st.risks));
+  if (st.trigger) det.append(el("div", { class: "lbl", text: "Watch for" }), el("div", { text: st.trigger }));
+  if (st.policy_note) det.append(el("div", { class: "lbl", text: "Your policy" }), el("div", { text: st.policy_note }));
+  if (st.checks.length) det.append(el("div", { class: "lbl", text: "Checks" }), bullets(st.checks.map(c => (c.level === "block" ? "Failed: " : "Note: ") + c.text)));
+  if (st.sources.length) det.append(el("div", { class: "lbl", text: "Sources" }), sources(st.sources));
+  const acts = el("div", { class: "acts" });
+  if (!opts.heldBack) {
+    if (st.status === "open") {
+      acts.append(el("button", { class: "btn small primary", type: "button", text: "Mark done", "aria-label": `Mark done: ${st.title}`, onclick: () => setStep(st.key, "done") }),
+        el("button", { class: "btn small", type: "button", text: "Not now", onclick: () => setStep(st.key, "dismissed", "not now") }));
+    } else {
+      acts.append(el("button", { class: "btn small", type: "button", text: "Undo", onclick: () => setStep(st.key, "open") }));
+    }
+    acts.append(el("button", { class: "btn small", type: "button", text: "Ask about this",
+      onclick: () => openChat(`Walk me through "${st.title}". Why this, why now, and what could go wrong?`) }));
+  }
+  return el("li", { class: "step" + (st.status !== "open" ? " done" : "") },
+    el("div", { class: "row1" },
+      opts.heldBack ? null : el("span", { class: "num", "aria-hidden": "true", text: st.status === "open" ? String(n) : "✓" }),
+      el("span", { class: "ttl", text: st.title }),
+      st.when ? el("span", { class: "chip when", text: st.when }) : null,
+      st.warnings ? el("span", { class: "chip warn", text: `${st.warnings} check${st.warnings > 1 ? "s" : ""} to review` }) : null,
+      st.confidence ? el("span", { class: "chip", text: `${st.confidence} confidence` }) : null),
+    st.why ? el("p", { class: "why", text: st.why }) : null,
+    opts.heldBack ? el("p", { class: "why", text: (st.checks.find(c => c.level === "block") || {}).text || "" }) : null,
+    acts, det);
+}
+
+function choreCard(c) {
+  return el("li", { class: "step" },
+    el("div", { class: "row1" }, el("span", { class: "ttl", text: c.title })),
+    el("p", { class: "why", text: c.why }),
+    el("div", { class: "acts" },
+      c.target ? el("button", { class: "btn small primary", type: "button", text: "Go", onclick: () => goTab(c.target) }) : null,
+      c.key.startsWith("chore:vest") ? null : el("button", { class: "btn small", type: "button", text: "Not now", onclick: () => setStep(c.key, "dismissed") })));
+}
+
+function renderSteps() {
+  const d = adv.data; if (!d) return;
+  const plan = d.steps, latest = d.latest;
+  $("#adv-sub").textContent = latest ? `last review ${plan.advice_date}${latest.web ? "" : " (no news)"}` : "not run yet";
+  if (latest) $("#adv-disclaimer").textContent = latest.advice.disclaimer;
+  const running = d.job.running;
+
+  /* Home: top 3 */
+  const home = [];
+  if (running) home.push(el("p", { class: "muted" }, el("span", { class: "dots", text: "Reviewing the news and your holdings" })));
+  if (plan.headline) home.push(el("p", { class: "headline", text: plan.headline }));
+  const top = plan.open.slice(0, 3);
+  if (top.length) home.push(el("ol", { class: "steps" }, ...top.map((st, i) => stepCard(st, i + 1))));
+  else if (!plan.chores.length && !running) {
+    home.push(el("div", { class: "good-box" }, el("strong", { text: latest ? "You're on track." : "Nothing to do yet." }),
+      el("span", { class: "muted", text: latest ? `Nothing needs action from the ${plan.advice_date} review.` : "Run a review to get your first suggestions." }),
+      el("button", { class: "btn small primary", type: "button", text: latest ? "Get new advice" : "Run your first review", onclick: runAdvice })));
+  }
+  if (plan.chores.length) home.push(el("ul", { class: "steps", style: "margin-top:10px" }, ...plan.chores.slice(0, 2).map(choreCard)));
+  if (plan.open.length > 3 || plan.held_back.length || plan.done.length)
+    home.push(el("button", { class: "btn small", type: "button", style: "margin-top:10px", text: `See all (${plan.open.length} open)`, onclick: () => goTab("invest") }));
+  $("#steps-home-sub").textContent = latest ? `from your ${plan.advice_date} review` : "";
+  $("#steps-home").replaceChildren(...home);
+
+  /* Invest: everything */
+  const full = [];
+  if (plan.headline) full.push(el("p", { class: "headline", text: plan.headline }));
+  if (plan.open.length) full.push(el("ol", { class: "steps" }, ...plan.open.map((st, i) => stepCard(st, i + 1))));
+  else full.push(el("p", { class: "empty", text: latest ? "Nothing open. Everything from this review is done or dismissed." : "Click \"Get new advice\" to have Claude research the news and suggest your next moves. It takes a few minutes." }));
+  if (plan.chores.length) full.push(el("h3", { style: "font-size:14px;margin:14px 0 6px", text: "Housekeeping" }), el("ul", { class: "steps" }, ...plan.chores.map(choreCard)));
+  if (plan.done.length) full.push(el("details", { class: "more-list" }, el("summary", { text: `Done or dismissed (${plan.done.length})` }),
+    el("ol", { class: "steps", style: "margin-top:8px" }, ...plan.done.map(st => stepCard(st, 0)))));
+  if (plan.held_back.length) full.push(el("details", { class: "more-list" }, el("summary", { text: `Held back because a check failed (${plan.held_back.length})` }),
+    el("ul", { class: "steps", style: "margin-top:8px" }, ...plan.held_back.map(st => stepCard(st, 0, { heldBack: true })))));
+  $("#steps-full").replaceChildren(...full);
+}
+
+/* ---------- investing detail (Invest tab, below the steps) ---------- */
 function divergingRows(entries) {
   const max = Math.max(5, ...entries.map(([, v]) => Math.abs(v || 0)));
   return el("div", { class: "rows" }, ...entries.map(([label, v]) => el("div", { class: "div-row" },
@@ -872,73 +1055,21 @@ function divergingRows(entries) {
       v == null ? null : el("span", { class: "b " + (v >= 0 ? "up" : "down"), style: `width:${Math.abs(v) / max * 50}%` })),
     el("span", { class: "num " + cls(v), style: "text-align:right;font-variant-numeric:tabular-nums", text: signed(v) }))));
 }
+function disclosure(title, ...kids) { return el("details", { class: "more-list" }, el("summary", { text: title }), el("div", { style: "margin-top:8px" }, ...kids)); }
 
 function renderAdvisor() {
   const d = adv.data, body = $("#adv-body");
   if (!d) return;
-  const kids = [];
-  const latest = d.latest, live = d.live;
-  $("#adv-sub").textContent = latest ? `last run ${latest.generated_at.slice(0, 10)}${latest.web ? "" : " (no news)"}` : "not run yet";
-  if (latest) $("#adv-disclaimer").textContent = latest.advice.disclaimer;
+  const kids = [], live = d.live, latest = d.latest;
   if (d.error) kids.push(el("p", { class: "muted", text: d.error }));
-
-  if (latest) {
-    const a = latest.advice;
-    if (a.market_view.summary || a.market_view.points.length) {
-      kids.push(el("h3", { text: "Backdrop" }));
-      if (a.market_view.summary) kids.push(el("p", { style: "margin:0 0 6px", text: a.market_view.summary }));
-      if (a.market_view.points.length) kids.push(el("ul", { style: "margin:0;padding-left:20px;font-size:14px" },
-        ...a.market_view.points.map(pt => el("li", {}, pt.text + " ", pt.source ? link(pt.source) : null))));
-    }
-    kids.push(el("h3", { text: "Suggestions" }));
-    kids.push(a.suggestions.length ? el("div", { class: "sugs" }, ...a.suggestions.map(renderSuggestion))
-      : el("p", { class: "empty", text: "No suggestions this time." }));
-    const f = a.funding;
-    if (f && (f.buys_cents || f.sells_cents)) kids.push(el("p", { class: "muted", style: "font-size:13px;margin:8px 0 0",
-      text: `Buys ${usd0(f.buys_cents)}, sells ${usd0(f.sells_cents)}; money available for buys ${usd0(f.available_cents)}${f.fits ? "." : " (over)."}` }));
-    const side = [];
-    if (a.themes.length) {
-      side.push(el("h3", { text: "Themes it is tracking" }));
-      side.push(el("div", { class: "rows" }, ...a.themes.map(t => el("div", { style: "padding:4px 0;border-top:1px solid var(--grid)" },
-        el("div", {}, el("strong", { text: t.name + " " }), el("span", { class: "pill", text: t.stance }),
-          t.affects.length ? el("span", { class: "muted", style: "font-size:13px", text: "  " + t.affects.join(", ") }) : null),
-        el("div", { class: "muted", style: "font-size:14px", text: t.why }), sources(t.sources)))));
-    }
-    if (a.not_doing.length) side.push(el("h3", { text: "Considered and rejected" }), bullets(a.not_doing));
-    if (side.length) kids.push(el("div", {}, ...side));
-  } else {
-    kids.push(el("p", { class: "empty", text: "Click \"Get new advice\" to have Claude research the news and suggest moves for your holdings. It takes a few minutes. The numbers below are already computed from your data." }));
-  }
-
   if (live) {
-    const grid = el("div", { class: "adv-grid", style: "margin-top:8px" });
-    const left = el("div"), right = el("div");
-    left.append(el("h3", { text: "Signals from your numbers" }));
-    left.append(live.signals.length ? el("div", { class: "insights" }, ...live.signals.map(sg => el("div", { class: "insight" },
-      el("span", { class: "tag " + sg.level }, el("span", { class: "g", text: "●" }), sg.level),
-      el("div", {}, el("div", { class: "ttl", text: sg.title }), el("div", { class: "det", text: sg.detail })))))
-      : el("p", { class: "empty", text: "Nothing stands out." }));
     const c = live.cash, sl = live.sleeves;
-    left.append(el("h3", { text: "Money to work with" }), dataTable(["", "Amount"], [
+    kids.push(el("h3", { text: "Money to work with" }), dataTable(["", "Amount"], [
       ["Cash above emergency fund and plans", usd0(c.investable_cash_cents)],
-      ["Investable per month (your share of surplus)", usd0(c.monthly_investable_cents)],
-      ["Emergency fund target", usd0(c.emergency_fund_target_cents)],
-      [`Satellite: ${sl.satellite_pct}% of ${sl.satellite_cap_pct}% cap, room`, usd0(sl.satellite_room_cents)],
+      ["Investable per month", usd0(c.monthly_investable_cents)],
+      [`Sector and theme picks: ${sl.satellite_pct}% of ${sl.satellite_cap_pct}% cap, room`, usd0(sl.satellite_room_cents)],
       ...live.equity_comp.vests_next_12m.map(v => [`${v.symbol} vest ${v.date}`, v.value_cents ? usd0(v.value_cents) : `${v.shares} sh`]),
     ]));
-    const sectors = Object.entries(live.market.sectors).sort((x, y) => (y[1].return_3m_pct ?? -999) - (x[1].return_3m_pct ?? -999));
-    if (sectors.length) {
-      right.append(el("h3", { text: "Sector strength, 3-month return" }));
-      right.append(divergingRows(sectors.map(([sym, m]) => [`${m.name || sym} (${sym})`, m.return_3m_pct])));
-    }
-    const bm = Object.entries(live.market.benchmarks);
-    if (bm.length) {
-      right.append(el("h3", { text: "Markets, 1-year return" }));
-      right.append(divergingRows(bm.map(([sym, m]) => [`${m.name || sym} (${sym})`, m.return_1y_pct])));
-    }
-    grid.append(left, right);
-    kids.push(grid);
-
     if (live.positions.length) {
       const mk = live.market.held;
       kids.push(el("h3", { text: "Holdings and trends" }));
@@ -956,6 +1087,37 @@ function renderAdvisor() {
       const missing = Object.keys(live.market_errors || {});
       if (missing.length) kids.push(el("p", { class: "muted", style: "font-size:13px", text: "No prices for: " + missing.join(", ") + "." }));
     }
+    const sigs = live.signals;
+    if (sigs.length) {
+      const row = sg => el("div", { class: "insight" },
+        el("span", { class: "tag " + sg.level }, el("span", { class: "g", text: "●" }), sg.level === "watch" ? "Heads up" : "Note"),
+        el("div", {}, el("div", { class: "ttl", text: sg.title }), el("div", { class: "det", text: sg.detail })));
+      kids.push(el("h3", { text: "What the numbers show" }), el("div", { class: "insights" }, ...sigs.slice(0, 3).map(row)));
+      if (sigs.length > 3) kids.push(disclosure(`${sigs.length - 3} more`, el("div", { class: "insights" }, ...sigs.slice(3).map(row))));
+    }
+    const sectors = Object.entries(live.market.sectors).sort((x, y) => (y[1].return_3m_pct ?? -999) - (x[1].return_3m_pct ?? -999));
+    const bm = Object.entries(live.market.benchmarks);
+    if (sectors.length || bm.length) {
+      const parts = [];
+      if (sectors.length) parts.push(el("h3", { text: "Sector strength, 3-month return" }), divergingRows(sectors.map(([sym, m]) => [`${m.name || sym} (${sym})`, m.return_3m_pct])));
+      if (bm.length) parts.push(el("h3", { text: "Markets, 1-year return" }), divergingRows(bm.map(([sym, m]) => [`${m.name || sym} (${sym})`, m.return_1y_pct])));
+      kids.push(disclosure("Market context: sectors and indexes", ...parts));
+    }
+  }
+  if (latest) {
+    const a = latest.advice;
+    if (a.market_view.summary || a.market_view.points.length || a.themes.length) {
+      const parts = [];
+      if (a.market_view.summary) parts.push(el("p", { style: "margin:0 0 6px", text: a.market_view.summary }));
+      if (a.market_view.points.length) parts.push(el("ul", { style: "margin:0;padding-left:20px;font-size:14px" },
+        ...a.market_view.points.map(pt => el("li", {}, pt.text + " ", pt.source ? link(pt.source) : null))));
+      for (const t of a.themes) parts.push(el("div", { style: "padding:6px 0;border-top:1px solid var(--grid);margin-top:6px" },
+        el("div", {}, el("strong", { text: t.name + " " }), el("span", { class: "chip", text: t.stance }),
+          t.affects.length ? el("span", { class: "muted", style: "font-size:13px", text: "  " + t.affects.join(", ") }) : null),
+        el("div", { class: "muted", style: "font-size:14px", text: t.why }), sources(t.sources)));
+      kids.push(disclosure("News and themes behind the advice", ...parts));
+    }
+    if (a.not_doing.length) kids.push(disclosure("Considered and rejected", bullets(a.not_doing)));
   }
   body.replaceChildren(...kids);
 }
@@ -964,27 +1126,32 @@ function advStatus(job) {
   const st = $("#adv-status"), btn = $("#adv-run");
   btn.disabled = !!job.running;
   if (job.running) { st.replaceChildren(el("span", { class: "dots", text: "Researching the news and your holdings (a few minutes)" })); }
-  else if (job.error) st.textContent = job.error;
+  else if (job.error) st.textContent = job.error + (adv.data && adv.data.latest ? ` Showing the review from ${adv.data.steps.advice_date}.` : "");
   else st.textContent = "";
 }
 
 async function loadAdvice() {
   try {
     adv.data = await api("/api/advice");
-    advStatus(adv.data.job); renderAdvisor();
+    advStatus(adv.data.job); renderSteps(); renderAdvisor();
     clearTimeout(adv.timer);
     if (adv.data.job.running) adv.timer = setTimeout(loadAdvice, 5000);
   } catch (e) { $("#adv-status").textContent = e.message; }
 }
-$("#adv-run").addEventListener("click", async () => {
+async function runAdvice() {
   try {
     const r = await api("/api/advise", { method: "POST", body: JSON.stringify({ web: $("#adv-web").checked }) });
     advStatus(r.job); clearTimeout(adv.timer); adv.timer = setTimeout(loadAdvice, 3000);
+    $("#steps-home").prepend(el("p", { class: "muted" }, el("span", { class: "dots", text: "Reviewing the news and your holdings" })));
   } catch (e) { $("#adv-status").textContent = e.message; }
-});
-const CHIPS = ["Should I buy or sell anything right now?", "Where is my money going?", "Where can I cut back?", "Am I on track for my goals?", "Can I afford a $400 purchase?"];
+}
+$("#adv-run").addEventListener("click", runAdvice);
+
+const CHIPS = ["What should I do next with my money?", "Should I buy or sell anything right now?", "Give me a full analysis of my finances", "Where is my money going?", "Where can I cut back?", "Am I on track for my goals?", "Can I afford a $400 purchase?"];
 $("#chips").replaceChildren(...CHIPS.map(c => el("button", { class: "btn small", type: "button", text: c, onclick: () => send(c) })));
 
+const startTab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : (store("tab") || "home");
+showTab(startTab);
 load();
 loadAdvice();
 </script>

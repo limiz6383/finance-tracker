@@ -272,7 +272,7 @@ class RunAndServeTests(unittest.TestCase):
                           "advice": advisor.validate(json.loads(self.ANSWER), facts())}, reports)
             ran.set()
 
-        srv = web.make_server(db, port=0, advise_runner=runner, reports=reports,
+        srv = web.make_server(db, port=0, advise_runner=runner, reports=reports, steps_path=Path(tmp) / "steps.json",
                               advice_facts=lambda conn: advisor.build_facts(conn, CONFIG, positions_dir(), SNAPSHOT, today=TODAY))
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
@@ -294,6 +294,13 @@ class RunAndServeTests(unittest.TestCase):
             self.assertIn("XLK", data["live"]["market"]["sectors"])
             self.assertTrue(any(p["symbol"] == "MSFT" and p["cost_basis_cents"] == 300000 for p in data["live"]["positions"]))
 
+            self.assertEqual(data["steps"]["open"], [])
+            code, bad = None, None
+            try:
+                call("/api/step", {"key": "x/y", "status": "done"})
+            except urllib.error.HTTPError as e:
+                code = e.code
+            self.assertEqual(code, 400)
             code, data = call("/api/advise", {"web": False})
             self.assertEqual((code, data["started"]), (202, True))
             self.assertTrue(ran.wait(5))
@@ -305,6 +312,10 @@ class RunAndServeTests(unittest.TestCase):
             self.assertIsNone(data["job"]["error"])
             self.assertFalse(data["latest"]["web"])
             self.assertEqual(data["latest"]["advice"]["suggestions"][0]["symbol"], "MSFT")
+            self.assertEqual(data["steps"]["open"][0]["title"], "Trim $1,000 of MSFT")
+            key = data["steps"]["open"][0]["key"]
+            self.assertEqual(call("/api/step", {"key": key, "status": "done"})[0], 200)
+            self.assertEqual(call("/api/advice")[1]["steps"]["open"], [])
         finally:
             srv.shutdown()
             srv.server_close()
@@ -312,3 +323,53 @@ class RunAndServeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NextStepsTests(unittest.TestCase):
+    def advice(self):
+        def sug(action, symbol, priority, **kw):
+            return {"action": action, "symbol": symbol, "account": "", "amount_usd": 500, "sleeve": "core", "timing": "",
+                    "confidence": "high", "thesis": "t", "reasoning": ["r"], "risks": [], "sources": [], "policy_note": "",
+                    "trigger": "", "priority": priority, "checks": [], **kw}
+        return {"generated_at": "2026-10-30T10:00:00", "web": True, "advice": {
+            "headline": "Do the first thing", "suggestions": [
+                sug("buy", "AAA", 2),
+                sug("sell", "BBB", 1, timing="Before year end"),
+                sug("buy", "CCC", 3, checks=[{"level": "block", "text": "Not held"}]),
+                sug("hold", "DDD", 4)]}}
+
+    def test_orders_by_model_priority_holds_back_failed_and_skips_hold(self):
+        from fintrack import steps
+        plan = steps.build(self.advice(), {"positions": [1], "equity_comp": {}}, "ok", {}, today=date(2026, 11, 2))
+        self.assertEqual([s["symbol"] for s in plan["open"]], ["BBB", "AAA"])
+        self.assertEqual([s["symbol"] for s in plan["held_back"]], ["CCC"])
+        self.assertEqual(plan["open"][0]["title"], "Sell $500 of BBB")
+        self.assertEqual(plan["headline"], "Do the first thing")
+        self.assertEqual(plan["chores"], [])
+
+    def test_done_state_persists_and_chores_cover_gaps(self):
+        from fintrack import steps
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "steps.json"
+            plan = steps.build(self.advice(), {"positions": [1]}, "ok", {}, today=date(2026, 11, 2))
+            steps.set_status(plan["open"][0]["key"], "done", path=path, today=date(2026, 11, 2))
+            plan = steps.build(self.advice(), {"positions": [1]}, "ok", steps.load_state(path), today=date(2026, 11, 2))
+            self.assertEqual([s["symbol"] for s in plan["open"]], ["AAA"])
+            self.assertEqual([s["symbol"] for s in plan["done"]], ["BBB"])
+            with self.assertRaises(ValueError):
+                steps.set_status("bad/key", "done", path=path)
+            self.assertEqual(oct(path.stat().st_mode & 0o777), "0o600")
+        empty = steps.build(None, {"positions": []}, "empty", {}, today=date(2026, 11, 2))
+        self.assertEqual({c["key"] for c in empty["chores"]}, {"chore:me", "chore:holdings", "chore:first-advice"})
+        old = steps.build(self.advice(), {"positions": [1]}, "ok", {}, today=date(2026, 12, 1))
+        self.assertTrue(any(c["key"].startswith("chore:refresh") for c in old["chores"]))
+
+    def test_me_md_status(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "me.md"
+            self.assertEqual(advisor.notes_status(p), "missing")
+            p.write_text((Path(__file__).parent.parent / "me.example.md").read_text())
+            self.assertEqual(advisor.notes_status(p), "empty")
+            p.write_text("## Goals\n- Next 12 months: save $10k for a house down payment and max my Roth IRA each year\n"
+                         "- Long term: retire early; I am 23 and very risk tolerant, happy to hold stocks through drops\n")
+            self.assertEqual(advisor.notes_status(p), "ok")

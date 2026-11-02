@@ -1,5 +1,6 @@
-<!-- Copy to data/me.md (gitignored) and fill in. `fintrack ask` reads this; it may suggest
-     additions as it learns about you, and only writes them after you say yes. -->
+<!-- Copy to data/me.md (gitignored) and fill in. The investing advisor and the chat both read this file every
+     time, so it is where your goals, risk tolerance and plans live. The chat may suggest additions as it learns
+     about you, and only writes them after you say yes. The more specific you are (amounts, dates), the better. -->
 
 ## Life right now
 - Where I live, who with, rent situation:

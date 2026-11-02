@@ -22,7 +22,9 @@ unset FINTRACK_DATA                      # back to your real data/ folder
 python3 -m fintrack ui        # opens http://localhost:8765
 ```
 
-One page with your net worth, a computed analysis (savings rate, cash runway, categories running
+Three tabs: **Home** (net worth, your top three next steps, what needs attention), **Invest** (the full next-steps
+list with reasoning, holdings and trends, targets) and **Spend** (cash flow, categories, subscriptions). **Ask**
+opens the chat as a side panel (press `/`). Underneath: a computed analysis (savings rate, cash runway, categories running
 high, subscriptions, portfolio drift), income vs spending by month, spending by category with
 drill-down, and the chat box beside it. It runs only on your computer (127.0.0.1) and every request
 needs a one-time token that only that page has. Chat needs Claude Code installed.
@@ -115,6 +117,15 @@ The **Advisor** card on the dashboard (or `python3 -m fintrack advise`) suggests
 rebalance, and when, from your holdings, cash flow, goals, price trends and the week's news. Every
 suggestion shows its reasoning, what would make it wrong, its sources, and the checks it passed or failed.
 It is informational only, not financial advice, and it never trades.
+
+**Your context is `data/me.md`.** The advisor and the chat read it every time: your goals, age, risk tolerance,
+timeline, themes you want, things you never want to own, planned expenses and how much of your spare money you
+want invested. Copy `me.example.md` to `data/me.md` and be specific (amounts, dates). The dashboard reminds you
+until it is filled in.
+
+On the dashboard the advisor's output is a short ordered to-do list ("Your next steps"): each step says what to
+do, how much, by when and why, with reasoning one click away. Mark steps done or "not now" (kept in
+`data/steps.json`); ideas that failed a check are held back instead of listed as to-dos.
 
 1. **Holdings with cost basis, without downloading files.** Fidelity has no public API for individuals,
    so use SnapTrade, a read-only aggregator with a Fidelity connection and a free personal tier. In your

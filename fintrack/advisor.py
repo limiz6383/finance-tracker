@@ -266,6 +266,19 @@ def build_facts(conn: sqlite3.Connection, config: dict | None = None, positions_
 
 # ---------------------------------------------------------------- Claude
 
+def notes_status(path: Path | None = None) -> str:
+    """'ok', 'empty' (missing or just the template) for data/me.md, the context always fed to the advisor."""
+    path = path or profile.DEFAULT_NOTES
+    try:
+        text = path.read_text()
+    except OSError:
+        return "missing"
+    body = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    body = "\n".join(l for l in body.splitlines() if not l.strip().startswith("#") and l.strip() not in ("", "-")
+                     and not re.fullmatch(r"-?[^:]{1,200}:\s*", l.strip()))
+    return "ok" if len(body) >= 120 else "empty"
+
+
 def _notes() -> str:
     path = profile.DEFAULT_NOTES
     return path.read_text().strip() if path.exists() else "(no data/me.md yet)"
@@ -365,6 +378,7 @@ def validate(advice: dict, facts: dict) -> dict:
             "risks": [r[:300] for r in _strs(raw.get("risks"))][:6],
             "sources": [u for u in _strs(raw.get("sources")) if _URL.match(u)][:8],
             "policy_note": str(raw.get("policy_note", "") or "")[:300],
+            "priority": raw.get("priority") if isinstance(raw.get("priority"), int) and 0 < raw.get("priority") < 50 else 99,
             "checks": [],
         }
         checks = s["checks"]
@@ -467,7 +481,8 @@ def validate(advice: dict, facts: dict) -> dict:
         "market_view": {"summary": str(mv.get("summary", "") or "")[:800],
                         "points": points_from(mv.get("points"))},
         "themes": points("themes", ("name", "stance", "why")),
-        "suggestions": clean,
+        "headline": str(advice.get("headline", "") or "")[:300],
+        "suggestions": sorted(clean, key=lambda x: x["priority"]),
         "not_doing": [x[:300] for x in _strs(advice.get("not_doing"))][:8],
         "funding": funding,
     }

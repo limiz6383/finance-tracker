@@ -23,7 +23,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from . import categorize as cz
-from . import advisor, chat, dashboard, pdfimport
+from . import advisor, chat, dashboard, pdfimport, steps
 from . import networth as nw
 from .db import connect
 from .importers import ParsedTx
@@ -36,7 +36,7 @@ MAX_UPLOAD = 16 * 1024 * 1024
 
 
 def make_server(db_path=None, port: int = 8765, ask=chat.ask, read_pdf=pdfimport.read_statement,
-                advise_runner=None, advice_facts=None, reports=None) -> ThreadingHTTPServer:
+                advise_runner=None, advice_facts=None, reports=None, steps_path=None) -> ThreadingHTTPServer:
     token = secrets.token_urlsafe(24)
     job = advisor.Job(advise_runner)
     advice_facts = advice_facts or advisor.build_facts
@@ -162,7 +162,8 @@ def make_server(db_path=None, port: int = 8765, ask=chat.ask, read_pdf=pdfimport
                 live["market"] = {g: facts["market"].get(g, {}) for g in ("held", "watchlist", "sectors", "benchmarks")}
                 live["market_errors"] = facts["market"].get("errors", {})
             latest = advisor.load_latest(reports)
-            return self._json(200, {"live": live, "error": facts_error, "job": job.status(),
+            plan = steps.build(latest, live, advisor.notes_status(), steps.load_state(steps_path))
+            return self._json(200, {"live": live, "error": facts_error, "job": job.status(), "steps": plan,
                                     "latest": {"generated_at": latest["generated_at"], "web": latest.get("web", True),
                                                "advice": latest["advice"]} if latest else None})
 
@@ -225,6 +226,13 @@ def make_server(db_path=None, port: int = 8765, ask=chat.ask, read_pdf=pdfimport
                     changed = cz.remember_merchant(conn, merchant, category)
                     conn.commit()
                     return self._json(200, {"ok": True, "changed": changed})
+                if self.path == "/api/step":
+                    try:
+                        steps.set_status(str(body.get("key", "")), str(body.get("status", "")), str(body.get("reason", "")),
+                                         steps_path)
+                    except ValueError as e:
+                        return self._json(400, {"error": str(e)})
+                    return self._json(200, {"ok": True})
                 if self.path == "/api/advise":
                     started = job.start(lambda: connect(db_path), web=body.get("web", True) is not False)
                     return self._json(202, {"ok": True, "started": started, "job": job.status()})
