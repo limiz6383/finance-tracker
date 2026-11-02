@@ -175,6 +175,18 @@ class FactsTests(unittest.TestCase):
         self.assertIn(("trend", "MSFT"), kinds)  # 30% above its 200-day
 
 
+class HoldingPeriodTests(unittest.TestCase):
+    def test_signal_when_a_gain_turns_long_term_soon(self):
+        cfg = json.loads(json.dumps(CONFIG))
+        cfg["advisor"]["holding_since"] = {"MSFT": "2025-12-01"}  # long-term on 2026-12-02, 31 days after TODAY
+        conn = ledger()
+        f = advisor.build_facts(conn, cfg, positions_dir(), SNAPSHOT, today=TODAY)
+        conn.close()
+        hold = [x for x in f["signals"] if x["kind"] == "holding"]
+        self.assertEqual([x["symbol"] for x in hold], ["MSFT"])
+        self.assertIn("2026-12-02", hold[0]["title"])
+
+
 class ValidateTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -196,7 +208,31 @@ class ValidateTests(unittest.TestCase):
         self.assertTrue(any(l == "block" and "you hold $1,200.00" in t for l, t in self.levels(s)))
         s = self.run_one(action="trim", symbol="MSFT", amount_usd=1000)[0]
         self.assertFalse(any(l == "block" for l, _ in self.levels(s)))
-        self.assertTrue(any("realizes the gain" in t for _, t in self.levels(s)))
+        self.assertTrue(any("sell gains only after a year" in t for _, t in self.levels(s)))  # no purchase date known
+
+    def test_long_term_rule_blocks_short_term_gain_sales(self):
+        import copy
+        for since, expect_block, text in (("2026-06-01", True, "becomes long-term on 2027-06-02"),
+                                          ("2025-01-01", False, "realizes the gain")):
+            f = copy.deepcopy(self.f)
+            f["holding_since"] = {"MSFT": since}
+            s = advisor.validate({"suggestions": [{"action": "trim", "symbol": "MSFT", "amount_usd": 500, "reasoning": ["r"],
+                                                   "sources": ["https://a.example"]}]}, f)["suggestions"][0]
+            self.assertEqual(any(c["level"] == "block" for c in s["checks"]), expect_block, s["checks"])
+            self.assertTrue(any(text in c["text"] for c in s["checks"]), s["checks"])
+        f = copy.deepcopy(self.f)
+        f["rules"]["long_term_only"] = False
+        s = advisor.validate({"suggestions": [{"action": "trim", "symbol": "MSFT", "amount_usd": 500, "reasoning": ["r"],
+                                               "sources": ["https://a.example"]}]}, f)["suggestions"][0]
+        self.assertFalse(any(c["level"] == "block" for c in s["checks"]))
+
+    def test_suggestions_are_capped(self):
+        import copy
+        f = copy.deepcopy(self.f)
+        f["rules"]["max_suggestions"] = 2
+        many = [{"action": "watch", "symbol": s, "reasoning": ["r"], "priority": i + 1} for i, s in enumerate(["AAA", "BBB", "CCC"])]
+        out = advisor.validate({"suggestions": many}, f)["suggestions"]
+        self.assertEqual([x["symbol"] for x in out], ["AAA", "BBB"])
 
     def test_buys_beyond_available_money_are_flagged(self):
         s = self.run_one(amount_usd=10_000_000)[0]

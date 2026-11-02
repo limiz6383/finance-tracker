@@ -26,6 +26,9 @@
     "emergency_fund_months": 4,
     "invest_share_of_surplus": 0.5,
     "min_trade": 100,
+    "long_term_only": true,
+    "holding_since": {"MSFT": "2025-03-15"},
+    "max_suggestions": 4,
     "watchlist": ["NVDA", "SMH", "ITA", "XLE"],
     "planned_expenses": [{"what": "Example: winter trip", "date": "2026-12-20", "amount": 3000}]
   }

@@ -50,6 +50,10 @@ DEFAULTS = {
     "emergency_fund_months": 4,
     "invest_share_of_surplus": 0.5,  # of the average monthly surplus; the rest stays spendable
     "min_trade": 100,
+    "long_term_only": True,        # never sell a taxable gain before it is long-term
+    "min_hold_days": 366,          # more than one year
+    "max_suggestions": 4,          # fewer, calmer trades
+    "holding_since": {},           # {"MSFT": "2024-05-01"}: earliest purchase date, for the long-term check
     "watchlist": [],
     "core_symbols": [],
     "planned_expenses": [],
@@ -181,6 +185,17 @@ def signals(facts: dict) -> list:
             add("vest", "note", f"{v['symbol']} vests on {v['date']}{val}",
                 f"{v['days_away']} days away. Vested RSUs are taxed as income at vest; holding them is the same "
                 "decision as buying that stock with cash.", v["symbol"])
+    for sym, since in facts.get("holding_since", {}).items():
+        try:
+            lt = date.fromisoformat(since) + timedelta(days=rules["min_hold_days"])
+        except ValueError:
+            continue
+        gain = sum(l["unrealized_gain_cents"] or 0 for l in port["lots"] if l["symbol"] == sym and l["tax_treatment"] == "taxable")
+        left = (lt - date.fromisoformat(facts["as_of"])).days
+        if gain > 0 and 0 < left <= 120:
+            add("holding", "note", f"{sym} becomes long-term on {lt.isoformat()}",
+                f"{left} days from now. Selling a gain of {money(gain)} before then is taxed as ordinary income; "
+                "after, at the lower long-term rate.", sym)
     for lot in port["lots"]:
         g = lot.get("unrealized_gain_cents")
         if g is None or lot["tax_treatment"] != "taxable" or not lot["cost_basis_cents"]:
@@ -257,7 +272,8 @@ def build_facts(conn: sqlite3.Connection, config: dict | None = None, positions_
         "as_of": today.isoformat(),
         "rules": {k: rules[k] for k in ("risk_tolerance", "horizon_years", "satellite_max_pct", "single_stock_max_pct",
                                         "employer_stock_max_pct", "emergency_fund_months", "invest_share_of_surplus",
-                                        "min_trade")},
+                                        "min_trade", "long_term_only", "min_hold_days", "max_suggestions")},
+        "holding_since": {k.upper(): str(v) for k, v in rules["holding_since"].items()},
         "cash": cash, "portfolio": port, "sleeves": sleeves, "equity_comp": eq, "market": market_snapshot,
     }
     facts["signals"] = signals(facts)
@@ -274,6 +290,11 @@ def notes_status(path: Path | None = None) -> str:
     except OSError:
         return "missing"
     body = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    try:  # lines copied unchanged from the template don't count as your own words
+        template = {l.strip() for l in (ROOT / "me.example.md").read_text().splitlines()}
+    except OSError:
+        template = set()
+    body = "\n".join(l for l in body.splitlines() if l.strip() not in template)
     body = "\n".join(l for l in body.splitlines() if not l.strip().startswith("#") and l.strip() not in ("", "-")
                      and not re.fullmatch(r"-?[^:]{1,200}:\s*", l.strip()))
     return "ok" if len(body) >= 120 else "empty"
@@ -408,10 +429,25 @@ def validate(advice: dict, facts: dict) -> dict:
                     checks.append({"level": "block",
                                    "text": f"Sells {an.fmt_money(cents)} but you hold {an.fmt_money(limit)} of {s['symbol']}."})
                 lots = [l for l in port["lots"] if l["symbol"] == s["symbol"]]
-                if any(l["tax_treatment"] == "taxable" and (l["unrealized_gain_cents"] or 0) > 0 for l in lots) \
-                        and not any(l["tax_treatment"] == "tax-advantaged" for l in lots):
-                    checks.append({"level": "warn", "text": "Selling in a taxable account realizes the gain; check the "
-                                   "holding period first (under a year is taxed as income)."})
+                taxable_gain = any(l["tax_treatment"] == "taxable" and (l["unrealized_gain_cents"] or 0) > 0 for l in lots) \
+                    and not any(l["tax_treatment"] == "tax-advantaged" for l in lots)
+                if taxable_gain and s["action"] != "harvest_loss":
+                    since = facts.get("holding_since", {}).get(s["symbol"])
+                    ok_date = None
+                    if since:
+                        try:
+                            ok_date = date.fromisoformat(since) + timedelta(days=rules["min_hold_days"])
+                        except ValueError:
+                            ok_date = None
+                    if rules["long_term_only"] and ok_date and ok_date > date.fromisoformat(facts["as_of"]):
+                        checks.append({"level": "block", "text": f"Would realize a short-term gain; it becomes long-term on "
+                                       f"{ok_date.isoformat()}, which your rules wait for."})
+                    elif rules["long_term_only"] and not ok_date:
+                        checks.append({"level": "warn", "text": "Your rule is to sell gains only after a year. This app can't see "
+                                       "when you bought it: confirm the purchase date, or add it under advisor.holding_since."})
+                    else:
+                        checks.append({"level": "warn", "text": "Selling in a taxable account realizes the gain; check the "
+                                       "holding period first (under a year is taxed as income)."})
             if s["action"] == "harvest_loss":
                 checks.append({"level": "warn", "text": "Wash sale: don't buy the same or a substantially identical "
                                "fund within 30 days before or after."})
@@ -482,7 +518,7 @@ def validate(advice: dict, facts: dict) -> dict:
                         "points": points_from(mv.get("points"))},
         "themes": points("themes", ("name", "stance", "why")),
         "headline": str(advice.get("headline", "") or "")[:300],
-        "suggestions": sorted(clean, key=lambda x: x["priority"]),
+        "suggestions": sorted(clean, key=lambda x: x["priority"])[: max(1, int(rules["max_suggestions"]))],
         "not_doing": [x[:300] for x in _strs(advice.get("not_doing"))][:8],
         "funding": funding,
     }
