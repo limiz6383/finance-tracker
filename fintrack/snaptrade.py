@@ -7,12 +7,16 @@ Fidelity has no public API for individuals. SnapTrade is an aggregator with a Fi
 connectionType "read".
 
 Setup, once:
-  1. Get a clientId and consumerKey from your SnapTrade Personal account.
-  2. python3 -m fintrack snaptrade-setup CLIENT_ID CONSUMER_KEY   (registers you, prints the link
-     where you sign in to Fidelity on Fidelity's own page)
+  1. In your SnapTrade Personal dashboard, connect Fidelity (you sign in on Fidelity's own page) and
+     copy your Personal client id and consumer key.
+  2. python3 -m fintrack snaptrade-setup CLIENT_ID CONSUMER_KEY   (checks the keys, saves them)
   3. python3 -m fintrack snaptrade-sync                           (also runs in `sync`, `weekly`, `advise`)
 
-Secrets (client id, consumer key, user id and user secret) live in data/snaptrade.json, owner-only
+A Personal key already identifies you: requests are signed with the consumer key and carry no userId or
+userSecret, and registerUser must not be called. (Commercial keys, which do use a userId and userSecret,
+still work if both are present in the config.)
+
+Secrets (client id, consumer key, and for commercial keys a user id and secret) live in data/snaptrade.json, owner-only
 and gitignored, or in $FINTRACK_SNAPTRADE_* variables. Holdings are written to
 data/positions/snaptrade-<account>.json in the same shape SimpleFIN holdings use, so the portfolio
 reader needs nothing else. Use one source per account (this or a CSV), or it is counted twice.
@@ -38,6 +42,7 @@ BASE = "https://api.snaptrade.com"
 API = "/api/v1"
 USER_AGENT = "fintrack/0.1 (+https://github.com/limiz6383/finance-tracker)"
 FIELDS = ("client_id", "consumer_key", "user_id", "user_secret")
+REQUIRED = ("client_id", "consumer_key")
 
 
 class SnapTradeError(Exception):
@@ -58,7 +63,7 @@ def load_config(path: Path | None = None) -> dict:
 
 def configured(path: Path | None = None) -> bool:
     cfg = load_config(path)
-    return all(cfg.get(f) for f in FIELDS)
+    return all(cfg.get(f) for f in REQUIRED)
 
 
 def save_config(cfg: dict, path: Path | None = None) -> Path:
@@ -105,17 +110,17 @@ def _request(cfg: dict, method: str, path: str, params: dict | None = None, body
 
 
 def _user(cfg: dict) -> dict:
-    return {"userId": cfg["user_id"], "userSecret": cfg["user_secret"]}
+    """Personal keys send no user parameters; commercial keys send their registered user."""
+    if cfg.get("user_id") and cfg.get("user_secret"):
+        return {"userId": cfg["user_id"], "userSecret": cfg["user_secret"]}
+    return {}
 
 
-def setup(client_id: str, consumer_key: str, user_id: str = "fintrack-owner", path: Path | None = None,
-          urlopen=urllib.request.urlopen) -> dict:
-    """Register the single user (once) and save the secrets. Returns the saved config."""
-    cfg = {"client_id": client_id.strip(), "consumer_key": consumer_key.strip(), "user_id": user_id}
-    reg = _request(cfg, "POST", "/snapTrade/registerUser", body={"userId": user_id}, urlopen=urlopen)
-    if not reg.get("userSecret"):
-        raise SnapTradeError("SnapTrade didn't return a user secret.")
-    cfg["user_secret"] = reg["userSecret"]
+def setup(client_id: str, consumer_key: str, path: Path | None = None, urlopen=urllib.request.urlopen) -> dict:
+    """Check a Personal client id and consumer key against SnapTrade, then save them (owner-only).
+    Never calls registerUser: Personal keys are provisioned with their user."""
+    cfg = {"client_id": client_id.strip(), "consumer_key": consumer_key.strip()}
+    _request(cfg, "GET", "/accounts", urlopen=urlopen)  # raises SnapTradeError on a bad key
     save_config(cfg, path)
     return cfg
 
@@ -126,7 +131,7 @@ def connect_url(cfg: dict, broker: str | None = "FIDELITY", urlopen=urllib.reque
     body = {"connectionType": "read"}
     if broker:
         body["broker"] = broker
-    res = _request(cfg, "POST", "/snapTrade/login", _user(cfg), body, urlopen=urlopen)
+    res = _request(cfg, "POST", "/snapTrade/login", _user(cfg) or None, body, urlopen=urlopen)
     url = res.get("redirectURI") or res.get("redirect_uri") or res.get("loginRedirectURI")
     if not url or not str(url).startswith("https://"):
         raise SnapTradeError("SnapTrade didn't return a connection link.")
@@ -185,11 +190,11 @@ def sync(positions_dir: Path | None = None, cfg: dict | None = None, urlopen=url
     """Replace data/positions/snaptrade-*.json with the current holdings. Returns [(account, count)].
     Nothing is written if SnapTrade returns no accounts, so a failed link can't wipe good data."""
     cfg = cfg or load_config()
-    if not all(cfg.get(f) for f in FIELDS):
+    if not all(cfg.get(f) for f in REQUIRED):
         raise SnapTradeError("SnapTrade isn't set up. Run: python3 -m fintrack snaptrade-setup CLIENT_ID CONSUMER_KEY")
     accounts = fetch_holdings(cfg, urlopen)
     if not accounts:
-        raise SnapTradeError("No brokerage accounts are connected yet. Run: python3 -m fintrack snaptrade-link")
+        raise SnapTradeError("No brokerage accounts are connected in SnapTrade yet. Connect Fidelity in your SnapTrade dashboard, then run snaptrade-sync again.")
     d = Path(positions_dir or DATA / "positions")
     d.mkdir(parents=True, exist_ok=True)
     keep = {}

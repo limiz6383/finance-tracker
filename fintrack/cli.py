@@ -75,23 +75,21 @@ def cmd_sync(conn, args):
 def cmd_snaptrade_setup(conn, args):
     from . import snaptrade
     try:
-        cfg = snaptrade.setup(args.client_id, args.consumer_key)
-        url = snaptrade.connect_url(cfg, args.broker)
+        snaptrade.setup(args.client_id, args.consumer_key)
     except snaptrade.SnapTradeError as e:
         print(e, file=sys.stderr)
         return 1
-    print(f"Saved SnapTrade access to {snaptrade.CONFIG_FILE} (private, gitignored).\n\n"
-          f"Connect Fidelity (read-only; you sign in on Fidelity's own page) here, within a few minutes:\n  {url}\n\n"
-          "Then run: python3 -m fintrack snaptrade-sync")
+    print(f"Keys accepted and saved to {snaptrade.CONFIG_FILE} (private, gitignored).\n"
+          "If you haven't yet, connect Fidelity in your SnapTrade dashboard (read-only; you sign in on "
+          "Fidelity's own page).\nThen run: python3 -m fintrack snaptrade-sync")
 
 
 def cmd_snaptrade_link(conn, args):
     from . import snaptrade
     try:
         print(snaptrade.connect_url(snaptrade.load_config(), args.broker))
-    except (snaptrade.SnapTradeError, KeyError) as e:
-        print(e if isinstance(e, snaptrade.SnapTradeError) else "SnapTrade isn't set up: python3 -m fintrack snaptrade-setup",
-              file=sys.stderr)
+    except snaptrade.SnapTradeError as e:
+        print(f"{e}\nYou can also connect accounts in your SnapTrade dashboard.", file=sys.stderr)
         return 1
 
 
@@ -498,13 +496,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--accounts", default=None, help="account map JSON (default data/accounts.json)")
     s.set_defaults(fn=cmd_sync)
 
-    s = sub.add_parser("snaptrade-setup", help="connect Fidelity read-only through SnapTrade (no CSV downloads)")
+    s = sub.add_parser("snaptrade-setup", help="save and check your SnapTrade Personal keys (no CSV downloads)")
     s.add_argument("client_id")
     s.add_argument("consumer_key")
-    s.add_argument("--broker", default="FIDELITY", help="brokerage slug for the connection link")
     s.set_defaults(fn=cmd_snaptrade_setup)
 
-    s = sub.add_parser("snaptrade-link", help="print a new link to connect another brokerage account")
+    s = sub.add_parser("snaptrade-link", help="try to print a link for connecting a brokerage (or use the SnapTrade dashboard)")
     s.add_argument("--broker", default="FIDELITY")
     s.set_defaults(fn=cmd_snaptrade_link)
 

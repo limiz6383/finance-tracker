@@ -11,7 +11,8 @@ from pathlib import Path
 from fintrack import portfolio as pf
 from fintrack import snaptrade as st
 
-CFG = {"client_id": "cid", "consumer_key": "secret-key", "user_id": "u1", "user_secret": "us"}
+CFG = {"client_id": "cid", "consumer_key": "secret-key"}  # Personal key: no user id or secret
+COMMERCIAL = {**CFG, "user_id": "u1", "user_secret": "us"}
 
 ACCOUNTS = [{"id": "acc1", "name": "Individual", "number": "Z12345678", "institution_name": "Fidelity"}]
 POSITIONS = [
@@ -60,24 +61,46 @@ class SnapTradeTests(unittest.TestCase):
         self.assertEqual(st.sign("k", "/p", "q", {"b": 1, "a": {"d": 1, "c": 2}}),
                          st.sign("k", "/p", "q", {"a": {"c": 2, "d": 1}, "b": 1}))
 
-    def test_requests_carry_signature_and_user(self):
+    def test_personal_key_requests_are_signed_and_carry_no_user(self):
         calls = []
         st.fetch_holdings(CFG, fake_urlopen(calls))
         first = calls[0]
         self.assertIn("clientId=cid", first.full_url)
-        self.assertIn("userId=u1", first.full_url)
+        self.assertNotIn("userId", first.full_url)
+        self.assertNotIn("userSecret", first.full_url)
         self.assertTrue(first.get_header("Signature"))
-        self.assertNotIn("consumer", first.full_url.lower())
+        self.assertNotIn("secret-key", first.full_url)
 
-    def test_setup_saves_private_config_and_link_is_read_only(self):
+    def test_commercial_key_still_sends_its_user(self):
+        calls = []
+        st.fetch_holdings(COMMERCIAL, fake_urlopen(calls))
+        self.assertIn("userId=u1", calls[0].full_url)
+        self.assertIn("userSecret=us", calls[0].full_url)
+
+    def test_setup_checks_keys_never_registers_and_saves_private_config(self):
         calls = []
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "snaptrade.json"
-            cfg = st.setup("cid", "ck", path=path, urlopen=fake_urlopen(calls))
-            self.assertEqual(cfg["user_secret"], "sekret")
+            cfg = st.setup("cid", " ck ", path=path, urlopen=fake_urlopen(calls))
+            self.assertEqual(cfg, {"client_id": "cid", "consumer_key": "ck"})
             self.assertEqual(oct(path.stat().st_mode & 0o777), "0o600")
             self.assertTrue(st.configured(path))
-        url = st.connect_url(cfg, urlopen=fake_urlopen(calls))
+            self.assertEqual(json.loads(path.read_text()), cfg)
+        self.assertTrue(all("registerUser" not in c.full_url for c in calls))
+        self.assertEqual([c.full_url.split("?")[0].rsplit("/", 1)[-1] for c in calls], ["accounts"])
+
+    def test_bad_keys_are_not_saved(self):
+        def denied(req, timeout=0):
+            raise urllib.error.HTTPError(req.full_url, 401, "x", {}, io.BytesIO(b"{}"))
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "snaptrade.json"
+            with self.assertRaises(st.SnapTradeError):
+                st.setup("cid", "bad", path=path, urlopen=denied)
+            self.assertFalse(path.exists())
+
+    def test_connection_link_is_read_only(self):
+        calls = []
+        url = st.connect_url(CFG, urlopen=fake_urlopen(calls))
         self.assertTrue(url.startswith("https://"))
         self.assertEqual(json.loads(calls[-1].data), {"broker": "FIDELITY", "connectionType": "read"})
 

@@ -117,15 +117,15 @@ suggestion shows its reasoning, what would make it wrong, its sources, and the c
 It is informational only, not financial advice, and it never trades.
 
 1. **Holdings with cost basis, without downloading files.** Fidelity has no public API for individuals,
-   so use SnapTrade, a read-only aggregator with a Fidelity connection and a free personal tier:
-   get a client id and consumer key from your SnapTrade Personal account, then
-   `python3 -m fintrack snaptrade-setup CLIENT_ID CONSUMER_KEY`, open the link it prints and sign in to
-   Fidelity on Fidelity's own page. After that `snaptrade-sync` (also run by `sync`, `weekly` and `advise`)
-   keeps `data/positions/snaptrade-*.json` current. Fidelity must approve your SnapTrade app first
-   (about 2 business days), and workplace 401(k) accounts may not be covered; for those, or any account
-   it can't see, download the positions CSV (Fidelity.com > Portfolio > Positions > Download) into
-   `data/positions/`. SimpleFIN holdings are also read if your institution reports them. Use one source
-   per account or it is counted twice. Secrets are in `data/snaptrade.json` (gitignored, owner-only).
+   so use SnapTrade, a read-only aggregator with a Fidelity connection and a free personal tier. In your
+   SnapTrade Personal dashboard connect Fidelity (you sign in on Fidelity's own page) and copy your Personal
+   client id and consumer key, then `python3 -m fintrack snaptrade-setup CLIENT_ID CONSUMER_KEY`. After that
+   `snaptrade-sync` (also run by `sync`, `weekly` and `advise`) keeps `data/positions/snaptrade-*.json`
+   current. Fidelity must approve your SnapTrade app first (about 2 business days), and workplace 401(k)
+   accounts may not be covered; for those, or any account it can't see, download the positions CSV
+   (Fidelity.com > Portfolio > Positions > Download) into `data/positions/`. SimpleFIN holdings are also
+   read if your institution reports them. Use one source per account or it is counted twice. Keys are in
+   `data/snaptrade.json` (gitignored, owner-only).
 2. **Equity comp and goals.** Put RSU vests under `equity_comp` in `data/portfolio.json` (see
    `portfolio.example.json`), plus an `advisor` block: risk tolerance, how much of your portfolio may go to
    satellite picks (sector and theme bets) outside your core index funds, single-stock and employer-stock
