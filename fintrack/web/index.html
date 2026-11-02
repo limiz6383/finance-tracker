@@ -135,6 +135,22 @@ header.top { position: sticky; top: 0; z-index: 10; background: var(--page); mar
   header.top { gap: 8px; } header.top h1 { flex: 1 0 auto; }
   .card .head { flex-wrap: wrap; }
 }
+/* ask button: floats on every page so it is always one tap away */
+body { padding-bottom: 76px; }
+.ask-fab { position: fixed; right: 20px; bottom: 20px; z-index: 20; border: 0; border-radius: 999px; padding: 12px 20px; cursor: pointer;
+  background: var(--s1); color: #fff; font-weight: 600; font-size: 15px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.ask-fab:hover { filter: brightness(1.08); }
+.ask-fab[aria-expanded="true"] { display: none; }
+@media (max-width: 759px) { .ask-fab { bottom: calc(76px + env(safe-area-inset-bottom)); right: 14px; } }
+/* will-it-come-back cards */
+.outlooks { display: grid; gap: 10px; }
+.outlook { border: 1px solid var(--ring); border-left: 4px solid var(--axis); border-radius: 8px; padding: 10px 14px; }
+.outlook.likely { border-left-color: var(--good); } .outlook.possible { border-left-color: var(--warn); }
+.outlook.unlikely { border-left-color: var(--crit); }
+.outlook .oh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 4px; }
+.outlook .sym { font-weight: 700; font-size: 16px; }
+.outlook .verdict { font-size: 13px; color: var(--ink-2); }
+.outlook p { margin: 0 0 4px; font-size: 14px; color: var(--ink-2); }
 /* next steps */
 .card.l1 { border-left: 4px solid var(--s1); }
 .card.l1 h2 { font-size: 18px; }
@@ -219,13 +235,13 @@ dialog input { background: var(--page); border: 1px solid var(--ring); border-ra
 </head>
 <body>
 <div class="wrap">
+  <button class="ask-fab" id="open-chat" type="button" aria-expanded="false" aria-controls="chat" aria-label="Ask a question about your finances">Ask a question</button>
   <header class="top">
     <h1>fintrack</h1>
     <nav class="tabs" role="tablist" aria-label="Sections" id="tabs">
-      <button class="tab" role="tab" id="tab-home" aria-controls="panel-home" type="button" data-tab="home"><span class="ico" aria-hidden="true">⌂</span>Home</button>
-      <button class="tab" role="tab" id="tab-invest" aria-controls="panel-invest" type="button" data-tab="invest"><span class="ico" aria-hidden="true">↗</span>Invest</button>
-      <button class="tab" role="tab" id="tab-spend" aria-controls="panel-spend" type="button" data-tab="spend"><span class="ico" aria-hidden="true">$</span>Spend</button>
-      <button class="tab" id="open-chat" type="button" aria-expanded="false" aria-controls="chat"><span class="ico" aria-hidden="true">✦</span>Ask</button>
+      <button class="tab" role="tab" id="tab-home" aria-controls="panel-home" type="button" data-tab="home"><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"/></svg></span>Home</button>
+      <button class="tab" role="tab" id="tab-invest" aria-controls="panel-invest" type="button" data-tab="invest"><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></span>Invest</button>
+      <button class="tab" role="tab" id="tab-spend" aria-controls="panel-spend" type="button" data-tab="spend"><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg></span>Spend</button>
     </nav>
     <span class="spacer"></span>
     <span class="muted" id="status" aria-live="polite"></span>
@@ -1118,12 +1134,14 @@ function renderAdvisor() {
       kids.push(disclosure("News and themes behind the advice", ...parts));
     }
     const ro = a.recovery_outlook || [];
-    if (ro.length) kids.push(el("h3", { text: "Holdings that are down: will they come back?" }),
-      ...ro.map(r => el("div", { class: "insight" },
-        el("span", { class: "chip", text: r.outlook || "unclear" }),
-        el("div", {}, el("div", { class: "ttl", text: r.symbol }), el("div", { class: "det", text: r.why }),
-          r.watch ? el("div", { class: "muted", style: "font-size:13px", text: "Watch: " + r.watch }) : null,
-          sources(r.sources)))));
+    const verdictText = { likely: "Likely to recover", possible: "Could recover", unlikely: "Unlikely to recover", unclear: "Too early to say" };
+    if (ro.length) kids.push(el("h3", { text: "Down right now: will they come back?" }),
+      el("div", { class: "outlooks" }, ...ro.map(r => el("div", { class: "outlook " + (r.outlook || "unclear") },
+        el("div", { class: "oh" }, el("span", { class: "sym", text: r.symbol }),
+          el("span", { class: "verdict", text: verdictText[r.outlook] || "Too early to say" })),
+        el("p", { text: r.why }),
+        r.watch ? el("p", { style: "font-size:13px" }, el("strong", { text: "Watch: " }), r.watch) : null,
+        sources(r.sources)))));
     if (a.not_doing.length) kids.push(disclosure("Considered and rejected", bullets(a.not_doing)));
   }
   body.replaceChildren(...kids);
