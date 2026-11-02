@@ -193,8 +193,52 @@ def fetch_holdings(cfg: dict, urlopen=urllib.request.urlopen) -> list:
                              "cost_basis": None, "purchase_price": None, "currency": None})
         label = " ".join(x for x in (a.get("institution_name"), a.get("name") or a.get("meta", {}).get("type"),
                                      ("..." + str(a["number"])[-4:]) if a.get("number") else "") if x)
-        out.append({"account": label or str(a["id"]), "id": a["id"], "holdings": holdings})
+        out.append({"account": label or str(a["id"]), "id": a["id"], "holdings": holdings,
+                    "acquired": fetch_acquired(cfg, a["id"], urlopen)})
     return out
+
+
+def acquired_dates(activities: list) -> dict:
+    """{symbol: earliest date of the shares still held}, by first-in-first-out matching of buys (and
+    reinvested dividends / stock awards) against sells. Only what SnapTrade's history covers is seen,
+    so a symbol bought before that history starts gets the start of the history, not the true date."""
+    lots: dict = {}
+    rows = []
+    for a in activities if isinstance(activities, list) else []:
+        if not isinstance(a, dict):
+            continue
+        sym = a.get("symbol")
+        sym = sym.get("symbol") if isinstance(sym, dict) else sym
+        if isinstance(sym, dict):
+            sym = sym.get("symbol")
+        sym = str(sym or "").strip().upper()
+        day = str(a.get("trade_date") or a.get("settlement_date") or "")[:10]
+        units, kind = _num(a.get("units")), str(a.get("type") or "").upper()
+        if sym and re.match(r"\d{4}-\d{2}-\d{2}$", day) and units:
+            rows.append((day, sym, kind, abs(units)))
+    for day, sym, kind, units in sorted(rows):
+        q = lots.setdefault(sym, [])
+        if kind in ("BUY", "REI", "STOCK_DIVIDEND", "TRANSFER_IN", "AWARD"):
+            q.append([day, units])
+        elif kind in ("SELL", "TRANSFER_OUT"):
+            while units > 1e-9 and q:
+                take = min(units, q[0][1])
+                q[0][1] -= take
+                units -= take
+                if q[0][1] <= 1e-9:
+                    q.pop(0)
+    return {sym: q[0][0] for sym, q in lots.items() if q}
+
+
+def fetch_acquired(cfg: dict, account_id: str, urlopen=urllib.request.urlopen) -> dict:
+    """Best effort: a failure here (plan, brokerage or endpoint) just means no dates."""
+    try:
+        res = _request(cfg, "GET", f"/accounts/{account_id}/activities",
+                       {**_user(cfg), "startDate": "2000-01-01", "endDate": time.strftime("%Y-%m-%d")}, urlopen=urlopen)
+    except SnapTradeError:
+        return {}
+    rows = res.get("data") if isinstance(res, dict) else res
+    return acquired_dates(rows or [])
 
 
 def sync(positions_dir: Path | None = None, cfg: dict | None = None, urlopen=urllib.request.urlopen) -> list:
@@ -213,7 +257,7 @@ def sync(positions_dir: Path | None = None, cfg: dict | None = None, urlopen=url
         name = re.sub(r"[^A-Za-z0-9_.-]", "_", a["account"])
         path = d / f"snaptrade-{name}.json"
         path.write_text(json.dumps({"account": a["account"], "saved": time.strftime("%Y-%m-%d"),
-                                    "holdings": a["holdings"]}, indent=1))
+                                    "holdings": a["holdings"], "acquired": a.get("acquired", {})}, indent=1))
         keep[path.name] = len(a["holdings"])
     for old in d.glob("snaptrade-*.json"):  # an account you disconnected shouldn't linger
         if old.name not in keep:

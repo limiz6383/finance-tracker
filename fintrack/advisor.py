@@ -285,7 +285,8 @@ def build_facts(conn: sqlite3.Connection, config: dict | None = None, positions_
         "rules": {k: rules[k] for k in ("risk_tolerance", "horizon_years", "satellite_max_pct", "single_stock_max_pct",
                                         "employer_stock_max_pct", "emergency_fund_months", "invest_share_of_surplus",
                                         "min_trade", "long_term_only", "min_hold_days", "max_suggestions")},
-        "holding_since": {k.upper(): str(v) for k, v in rules["holding_since"].items()},
+        "holding_since": {**pf.load_acquired(positions_dir),
+                          **{k.upper(): str(v) for k, v in rules["holding_since"].items()}},
         "cash": cash, "portfolio": port, "sleeves": sleeves, "equity_comp": eq, "market": market_snapshot,
     }
     facts["signals"] = signals(facts)

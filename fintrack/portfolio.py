@@ -121,6 +121,19 @@ def parse_simplefin_holdings(path: str | Path) -> list:
     return out
 
 
+def load_acquired(positions_dir: str | Path | None = None) -> dict:
+    """{symbol: earliest purchase date} that a brokerage sync recorded next to the holdings."""
+    d = Path(positions_dir) if positions_dir else DEFAULT_POSITIONS
+    out: dict = {}
+    for p in sorted(d.glob("snaptrade-*.json")) if d.is_dir() else []:
+        try:
+            for sym, day in (json.loads(p.read_text()).get("acquired") or {}).items():
+                out[sym.upper()] = min(day, out.get(sym.upper(), day))
+        except (ValueError, AttributeError, OSError):
+            continue
+    return out
+
+
 def load_config(path: str | Path | None = None) -> dict:
     path = Path(path) if path else DEFAULT_CONFIG
     return json.loads(path.read_text()) if path.exists() else {}

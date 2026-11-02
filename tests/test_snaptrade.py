@@ -153,3 +153,16 @@ class SnapTradeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AcquiredTests(unittest.TestCase):
+    def test_fifo_earliest_remaining(self):
+        from fintrack import snaptrade
+        acts = [
+            {"type": "BUY", "trade_date": "2024-01-10T00:00:00Z", "units": 10, "symbol": {"symbol": "MSFT"}},
+            {"type": "BUY", "trade_date": "2025-06-01", "units": 5, "symbol": {"symbol": "MSFT"}},
+            {"type": "SELL", "trade_date": "2025-01-01", "units": 10, "symbol": {"symbol": "MSFT"}},
+            {"type": "BUY", "trade_date": "2023-03-03", "units": 2, "symbol": "SE"},
+            {"type": "SELL", "trade_date": "2024-03-03", "units": 2, "symbol": "SE"},
+        ]
+        self.assertEqual(snaptrade.acquired_dates(acts), {"MSFT": "2025-06-01"})
