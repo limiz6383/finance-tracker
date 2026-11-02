@@ -73,15 +73,27 @@ def settings(config: dict) -> dict:
 
 # ---------------------------------------------------------------- facts
 
-def _cash_flow(conn: sqlite3.Connection, months: int = 6) -> dict:
+def _cash_flow(conn: sqlite3.Connection, months: int = 6, rules: dict | None = None) -> dict:
+    """Average income and spending from the ledger. If the ledger gives nonsense (no income recorded,
+    or refunds making spending negative), spending is floored at 0 and `monthly_income` /
+    `monthly_spending` (dollars) from the advisor config take over, so the emergency fund is never negative."""
+    rules = rules or {}
     flows = profile._complete_months(conn, months)
-    if not flows:
-        return {"months_of_data": 0, "avg_monthly_income_cents": 0, "avg_monthly_spending_cents": 0,
-                "avg_monthly_surplus_cents": 0}
-    inc = round(sum(f["income"] for f in flows) / len(flows))
-    sp = round(sum(f["spending"] for f in flows) / len(flows))
+    inc = round(sum(f["income"] for f in flows) / len(flows)) if flows else 0
+    sp = round(sum(f["spending"] for f in flows) / len(flows)) if flows else 0
+    note = []
+    if sp <= 0 or inc <= 0:
+        note.append("The ledger's income or spending average is zero or negative, so cash-buffer numbers are unreliable. "
+                    "Set advisor.monthly_income and advisor.monthly_spending in portfolio.json.")
+    if rules.get("monthly_spending"):
+        sp = round(float(rules["monthly_spending"]) * 100)
+    if rules.get("monthly_income"):
+        inc = round(float(rules["monthly_income"]) * 100)
+    sp = max(sp, 0)
+    if rules.get("monthly_spending") or rules.get("monthly_income"):
+        note = [] if sp > 0 and inc > 0 else note
     return {"months_of_data": len(flows), "avg_monthly_income_cents": inc, "avg_monthly_spending_cents": sp,
-            "avg_monthly_surplus_cents": inc - sp}
+            "avg_monthly_surplus_cents": inc - sp, "data_quality": note}
 
 
 def _equity_comp(config: dict, prices: dict, total_holdings: int, held_value: dict, today: date) -> dict:
@@ -249,7 +261,7 @@ def build_facts(conn: sqlite3.Connection, config: dict | None = None, positions_
     })
     eq = _equity_comp(config, prices, total, {p["symbol"]: p["value_cents"] for p in port["positions"]}, today)
 
-    flow = _cash_flow(conn)
+    flow = _cash_flow(conn, rules=rules)
     net = nw.compute(conn, port)
     horizon = today + timedelta(days=365)
     planned = []

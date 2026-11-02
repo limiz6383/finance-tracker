@@ -409,3 +409,22 @@ class NextStepsTests(unittest.TestCase):
             p.write_text("## Goals\n- Next 12 months: save $10k for a house down payment and max my Roth IRA each year\n"
                          "- Long term: retire early; I am 23 and very risk tolerant, happy to hold stocks through drops\n")
             self.assertEqual(advisor.notes_status(p), "ok")
+
+
+class CashFlowFallbackTests(unittest.TestCase):
+    def test_overrides_and_never_negative(self):
+        import sqlite3
+        from fintrack import advisor
+        conn = sqlite3.connect(":memory:")
+        orig = advisor.profile._complete_months
+        advisor.profile._complete_months = lambda c, n: [{"income": 0, "spending": -100000}] * 3
+        try:
+            bad = advisor._cash_flow(conn)
+            self.assertEqual(bad["avg_monthly_spending_cents"], 0)
+            self.assertTrue(bad["data_quality"])
+            ok = advisor._cash_flow(conn, rules={"monthly_income": 6000, "monthly_spending": 3000})
+            self.assertEqual(ok["avg_monthly_spending_cents"], 300000)
+            self.assertEqual(ok["avg_monthly_surplus_cents"], 300000)
+            self.assertFalse(ok["data_quality"])
+        finally:
+            advisor.profile._complete_months = orig
