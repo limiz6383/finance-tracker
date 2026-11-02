@@ -15,12 +15,14 @@ CFG = {"client_id": "cid", "consumer_key": "secret-key"}  # Personal key: no use
 COMMERCIAL = {**CFG, "user_id": "u1", "user_secret": "us"}
 
 ACCOUNTS = [{"id": "acc1", "name": "Individual", "number": "Z12345678", "institution_name": "Fidelity"}]
-POSITIONS = [
-    {"symbol": {"symbol": {"symbol": "MSFT", "raw_symbol": "MSFT", "description": "Microsoft"}},
-     "units": 10, "price": 400.0, "average_purchase_price": 300.0, "currency": {"code": "USD"}},
-    {"symbol": {"symbol": {"symbol": "FXAIX", "raw_symbol": "FXAIX"}}, "units": 2.5, "price": 200, "average_purchase_price": None},
-    {"symbol": {"symbol": {"symbol": "DEAD"}}, "units": 0, "price": 1},
-]
+POSITIONS = {"results": [
+    {"instrument": {"kind": "stock", "symbol": "MSFT", "raw_symbol": "MSFT", "description": "Microsoft", "currency": "USD"},
+     "units": 10, "price": 400.0, "average_purchase_price": 300.0},
+    {"instrument": {"kind": "etf", "symbol": "FXAIX", "raw_symbol": "FXAIX"}, "units": 2.5, "price": 200,
+     "average_purchase_price": None},
+    {"instrument": {"kind": "stock", "symbol": "DEAD", "raw_symbol": "DEAD"}, "units": 0, "price": 1},
+    {"instrument": {"kind": "option", "symbol": "MSFT  270115C00400000", "raw_symbol": "MSFT"}, "units": 1, "price": 5},
+]}
 BALANCES = [{"currency": {"code": "USD"}, "cash": 150.5}]
 
 
@@ -42,7 +44,7 @@ def fake_urlopen(calls):
             return FakeResp(json.dumps({"redirectURI": "https://app.snaptrade.com/portal?x=1"}).encode())
         if path == "/accounts":
             return FakeResp(json.dumps(ACCOUNTS).encode())
-        if path == "/accounts/acc1/positions":
+        if path == "/accounts/acc1/positions/all":
             return FakeResp(json.dumps(POSITIONS).encode())
         if path == "/accounts/acc1/balances":
             return FakeResp(json.dumps(BALANCES).encode())
@@ -125,6 +127,20 @@ class SnapTradeTests(unittest.TestCase):
             with self.assertRaises(st.SnapTradeError):
                 st.sync(d, CFG, empty)
             self.assertTrue(keep.exists())
+
+    def test_retired_endpoint_410_is_explained_and_old_path_not_used(self):
+        calls = []
+        st.fetch_holdings(CFG, fake_urlopen(calls))
+        paths = [c.full_url.split("?")[0].replace(st.BASE + st.API, "") for c in calls]
+        self.assertIn("/accounts/acc1/positions/all", paths)
+        self.assertNotIn("/accounts/acc1/positions", paths)
+
+        def gone(req, timeout=0):
+            raise urllib.error.HTTPError(req.full_url, 410, "x", {}, io.BytesIO(b"{}"))
+        with self.assertRaises(st.SnapTradeError) as cm:
+            st.fetch_holdings(CFG, gone)
+        self.assertIn("retired", str(cm.exception))
+        self.assertIn("CSV", str(cm.exception))
 
     def test_http_errors_become_readable(self):
         def denied(req, timeout=0):

@@ -103,6 +103,7 @@ def _request(cfg: dict, method: str, path: str, params: dict | None = None, body
         except (ValueError, AttributeError):
             detail = ""
         hint = {401: " Check the client id and consumer key.", 403: " Check the client id and consumer key.",
+                410: f" SnapTrade has retired {path}; update fintrack, or use the Fidelity positions CSV meanwhile.",
                 503: " The brokerage is still syncing; try again in a minute."}.get(e.code, "")
         raise SnapTradeError(f"SnapTrade returned HTTP {e.code}. {str(detail)[:200]}{hint}".strip()) from None
     except urllib.error.URLError as e:
@@ -146,18 +147,23 @@ def _num(v):
 
 
 def _position(p: dict) -> dict | None:
-    sym = p.get("symbol") or {}
-    inner = sym.get("symbol") if isinstance(sym.get("symbol"), dict) else sym
-    ticker = str(inner.get("raw_symbol") or inner.get("symbol") or "").strip().upper()
+    """One position from /accounts/{id}/positions/all. The security sits under `instrument`
+    (symbol / raw_symbol); older shapes nest it as symbol.symbol, which is also accepted."""
+    inst = p.get("instrument")
+    if not isinstance(inst, dict):
+        sym = p.get("symbol") or {}
+        inst = sym.get("symbol") if isinstance(sym.get("symbol"), dict) else sym
+    if inst.get("kind") not in (None, "stock", "etf", "mutualfund", "cef", "adr", "other"):
+        return None  # options, crypto, futures, bonds: not modelled here
+    ticker = str(inst.get("raw_symbol") or inst.get("symbol") or "").strip().upper()
     units, price = _num(p.get("units")), _num(p.get("price"))
     if not ticker or not units or price is None:
         return None
     avg = _num(p.get("average_purchase_price"))
-    value = round(units * price, 2)
-    return {"symbol": ticker, "description": str(inner.get("description") or "")[:80], "shares": units,
-            "market_value": value, "cost_basis": round(units * avg, 2) if avg else None,
-            "purchase_price": avg, "currency": ((p.get("currency") or {}).get("code")
-                                                if isinstance(p.get("currency"), dict) else p.get("currency"))}
+    cur = p.get("currency") if p.get("currency") is not None else inst.get("currency")
+    return {"symbol": ticker, "description": str(inst.get("description") or "")[:80], "shares": units,
+            "market_value": round(units * price, 2), "cost_basis": round(units * avg, 2) if avg else None,
+            "purchase_price": avg, "currency": cur.get("code") if isinstance(cur, dict) else cur}
 
 
 def _cash(acct: dict) -> float | None:
@@ -173,9 +179,14 @@ def fetch_holdings(cfg: dict, urlopen=urllib.request.urlopen) -> list:
     for a in accounts if isinstance(accounts, list) else []:
         if not a.get("id"):
             continue
-        raw = _request(cfg, "GET", f"/accounts/{a['id']}/positions", _user(cfg), urlopen=urlopen)
-        holdings = [h for h in (_position(p) for p in raw if isinstance(p, dict)) if h]
-        bals = _request(cfg, "GET", f"/accounts/{a['id']}/balances", _user(cfg), urlopen=urlopen)
+        # /positions and /holdings are retired (HTTP 410 for accounts created after 2026-05-11).
+        raw = _request(cfg, "GET", f"/accounts/{a['id']}/positions/all", _user(cfg) or None, urlopen=urlopen)
+        rows = raw.get("results") if isinstance(raw, dict) else raw
+        holdings = [h for h in (_position(p) for p in rows or [] if isinstance(p, dict)) if h]
+        try:  # cash is a bonus: a balances failure shouldn't lose the positions
+            bals = _request(cfg, "GET", f"/accounts/{a['id']}/balances", _user(cfg) or None, urlopen=urlopen)
+        except SnapTradeError:
+            bals = []
         cash = sum(_num(b.get("cash")) or 0 for b in bals if isinstance(b, dict)) if isinstance(bals, list) else 0
         if cash > 0:
             holdings.append({"symbol": "CASH", "description": "Cash", "shares": None, "market_value": round(cash, 2),
