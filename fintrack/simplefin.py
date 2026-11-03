@@ -24,7 +24,7 @@ from .importers import ParsedTx, dedupe_keys
 from .paths import DATA
 
 ACCESS_FILE = DATA / "simplefin.url"
-USER_AGENT = "fintrack/0.1 (+https://github.com/limiz6383/finance-tracker)"  # urllib's default UA is often blocked with a 403
+USER_AGENT = "fintrack/0.1 (personal finance tool)"  # urllib's default UA is often blocked with a 403
 
 
 class ClaimError(Exception):

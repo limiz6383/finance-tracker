@@ -90,7 +90,7 @@ class VenmoNoteTests(unittest.TestCase):
     def test_judged_by_note_not_by_who_or_direction(self):
         self.assertEqual(self.cat("Payment to Alex Kim: dinner", -4500), "Dining")
         self.assertEqual(self.cat("Payment from Alex Kim: dinner", 2250), "Dining")   # paid back: nets against dining
-        self.assertEqual(self.cat("Payment from Sam Lee: concert tix", 6000), "Entertainment")
+        self.assertEqual(self.cat("Payment from Sam Park: concert tix", 6000), "Entertainment")
         self.assertEqual(self.cat("Payment to Alex Kim: \U0001F355", -1000), "Dining")
         self.assertEqual(self.cat("Payment to Alex Kim: rent", -90000), "Rent")
         self.assertEqual(self.cat("Payment to Alex Kim: drinks", -2000), "Night out")

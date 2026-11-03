@@ -40,7 +40,7 @@ from .paths import DATA
 CONFIG_FILE = DATA / "snaptrade.json"
 BASE = "https://api.snaptrade.com"
 API = "/api/v1"
-USER_AGENT = "fintrack/0.1 (+https://github.com/limiz6383/finance-tracker)"
+USER_AGENT = "fintrack/0.1 (personal finance tool)"
 FIELDS = ("client_id", "consumer_key", "user_id", "user_secret")
 REQUIRED = ("client_id", "consumer_key")
 

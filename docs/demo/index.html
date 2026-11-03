@@ -1,0 +1,1263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fintrack</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #6f6d68;
+  --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,.10); --wash: rgba(11,11,11,.05);
+  --s1: #2e6a9e; --accent: #1e4e79; --s2: #e0652f; --good: #0ca30c; --warn: #fab219; --crit: #d03b3b; --good-text: #006300;
+  --warn-text: #8a5a00; --tint: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #a09e97;
+    --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,.10); --wash: rgba(255,255,255,.06);
+    --s1: #5b9bd5; --accent: #2f6fa8; --s2: #d95926; --good-text: #0ca30c; --warn-text: #fab219;
+    --tint: color-mix(in srgb, var(--s1) 10%, var(--surface));
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+button, select, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+::selection { background: color-mix(in srgb, var(--s1) 28%, transparent); }
+html { accent-color: var(--accent); caret-color: var(--s1); scrollbar-color: var(--axis) transparent; }
+a { text-underline-offset: 2px; }
+.wrap { max-width: 1480px; margin: 0 auto; padding: 16px; }
+header.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+header.top h1 { font-size: 21px; font-weight: 750; margin: 0 8px 0 0; letter-spacing: -.02em; }
+.spacer { flex: 1; }
+a.btn { color: inherit; text-decoration: none; }
+.btn { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+.btn:hover { background: var(--wash); }
+.btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+.btn.small { padding: 3px 9px; font-size: 13px; }
+select.btn { padding-right: 6px; }
+.layout { display: block; }
+main { display: grid; gap: 16px; min-width: 0; transition: opacity .15s; }
+main.loading { opacity: .55; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px; min-width: 0; }
+.card h2 { font-size: 17px; font-weight: 650; margin: 0; }
+.card .head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.card .head .sub { color: var(--ink-2); font-size: 13px; }
+.grid2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+.kpis { display: grid; gap: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--surface);
+  border: 1px solid var(--ring); border-radius: 12px; overflow: hidden; }
+@media (min-width: 760px) { .kpis { grid-template-columns: 1.6fr 1fr 1fr 1fr; } }
+.kpi { background: none; border: 0; border-top: 1px solid var(--grid); border-radius: 0; padding: 14px 16px; min-width: 0; }
+.kpi:nth-child(odd):not(.hero) { border-left: 1px solid var(--grid); }
+.kpi.hero { border-top: 0; }
+.kpi .lbl { color: var(--ink-2); font-size: 13px; }
+.kpi .val { font-size: 24px; font-weight: 600; margin: 2px 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.kpi.hero { grid-column: 1 / -1; }
+button.kpi { font: inherit; color: inherit; text-align: left; width: 100%; cursor: pointer; position: relative; }
+button.kpi:hover { background: var(--wash); }
+button.kpi[aria-expanded="true"] { background: var(--wash); box-shadow: inset 0 -2px 0 var(--s1); }
+button.kpi:focus-visible { outline: 2px solid var(--s1); outline-offset: -2px; }
+.kpi .lbl { padding-right: 64px; }
+.kpi .more { position: absolute; top: 14px; right: 14px; color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 3px; }
+.ico-i { flex: none; }
+.kpi .note { display: inline-flex; align-items: center; gap: 4px; }
+.kpi .note.up svg { color: var(--good-text); } .kpi .note.down svg { color: var(--crit); }
+.kpi-warn { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 16px;
+  border-top: 1px solid var(--grid); font-size: 13px; background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.kpi-warn svg { color: var(--warn-text); }
+.kpi-warn > span { flex: 1 1 200px; }
+.kpi-warn .btn { margin-left: auto; }
+#kpi-detail h3 { font-size: 14px; margin: 14px 0 6px; }
+#kpi-detail h3:first-child { margin-top: 0; }
+#kpi-detail .skipped { color: var(--muted); }
+@media (min-width: 760px) { .kpi.hero { grid-column: auto; } .kpi { border-top: 0; } .kpi:not(.hero) { border-left: 1px solid var(--grid); } }
+.kpi.hero .val { font-size: clamp(32px, 3.6vw, 46px); line-height: 1.1; white-space: nowrap; letter-spacing: -.025em; }
+.kpi .note { color: var(--ink-2); font-size: 13px; }
+.muted { color: var(--ink-2); }
+.empty { color: var(--ink-2); padding: 8px 0; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart svg text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.chart .axisline { stroke: var(--axis); stroke-width: 1; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--ring);
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); border-radius: 8px; padding: 8px 10px; font-size: 13px; min-width: 150px;
+  z-index: 5; display: none; }
+.tip .t { color: var(--ink-2); margin-bottom: 4px; }
+.tip .r span { white-space: nowrap; }
+.tip .r { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.tip .r b { font-weight: 600; }
+.tip .k { display: inline-block; width: 12px; height: 2px; border-radius: 1px; margin-right: 6px; vertical-align: middle; }
+.legend { display: flex; gap: 14px; margin-bottom: 8px; font-size: 13px; color: var(--ink-2); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+th { color: var(--ink-2); font-weight: 500; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tablewrap { max-height: 320px; overflow: auto; }
+.rows { display: grid; gap: 4px; }
+.disclaim { margin: 0 0 4px; font-size: 13px; color: var(--ink-2); }
+.banner { background: var(--wash); border: 1px solid var(--ring); border-radius: 10px; padding: 8px 12px; font-size: 13px; color: var(--ink-2); }
+.need { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--grid); }
+.need:first-child { border-top: 0; }
+.need-name { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.need .det { color: var(--muted); font-size: 13px; }
+.row { display: grid; grid-template-columns: minmax(80px, 150px) 1fr auto; align-items: center; gap: 10px; width: 100%;
+  background: none; border: 0; border-radius: 6px; padding: 4px 6px; text-align: left; cursor: pointer; }
+.row:hover { background: var(--wash); }
+.row[aria-pressed="true"] { background: var(--wash); box-shadow: inset 0 0 0 1px var(--ring); }
+.row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .track { height: 12px; position: relative; }
+.row .bar { height: 12px; background: var(--s1); border-radius: 0 4px 4px 0; min-width: 2px; }
+.row .amt { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.row .amt span { color: var(--ink-2); margin-left: 6px; font-size: 12px; }
+.row.static { cursor: default; }
+.row.static:hover { background: none; }
+.target-tick { position: absolute; top: -3px; width: 2px; height: 18px; background: var(--ink); border-radius: 1px; }
+.insights { display: grid; gap: 10px; }
+.insight { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+.insight .tag { font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--ink-2); min-width: 74px; display: inline-flex; align-items: flex-start; gap: 5px; padding-top: 2px; }
+.insight .tag svg { margin-top: 1px; }
+.insight .tag.good svg { color: var(--good-text); } .insight .tag.watch { color: var(--warn-text); } .insight .tag.note svg { color: var(--s1); }
+.insight .ttl { font-weight: 600; }
+.insight .det { color: var(--ink-2); font-size: 14px; }
+.flag { font-size: 12px; font-weight: 600; margin-left: 6px; color: var(--warn-text); display: inline-flex; align-items: center; gap: 3px; vertical-align: -2px; }
+/* tabs and navigation */
+.panel { display: grid; gap: 16px; } .panel[hidden] { display: none; }
+.mw { display: contents; } .mw[hidden] { display: none; }
+header.top { position: sticky; top: 0; z-index: 10; background: var(--page); margin: 0 -16px 16px; padding: 10px 16px; border-bottom: 1px solid var(--grid); }
+.tabs { display: flex; gap: 4px; }
+.tab { background: none; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; color: var(--ink-2); font-weight: 500; }
+.tab:hover { background: var(--wash); color: var(--ink); }
+.tab[aria-selected="true"], .tab[aria-expanded="true"] { color: var(--ink); background: var(--wash); box-shadow: inset 0 -2px 0 var(--s1); }
+.tab .ico { display: none; }
+.menu { position: relative; }
+.menu summary { list-style: none; cursor: pointer; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu .pop { position: absolute; right: 0; top: calc(100% + 6px); background: var(--surface); border: 1px solid var(--ring); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 6px; display: grid; gap: 2px; min-width: 190px; z-index: 12; }
+.menu .pop button { text-align: left; background: none; border: 0; border-radius: 6px; padding: 8px 10px; cursor: pointer; }
+.menu .pop button:hover { background: var(--wash); }
+@media (max-width: 759px) {
+  body { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--surface); border-top: 1px solid var(--ring);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); justify-content: space-around; }
+  .tab { flex: 1; min-height: 56px; display: grid; justify-items: center; align-content: center; gap: 2px; padding: 4px; font-size: 12px; }
+  .tab .ico { display: block; font-size: 18px; line-height: 1; }
+  .tab[aria-selected="true"], .tab[aria-expanded="true"] { background: none; color: var(--s1); box-shadow: inset 0 2px 0 var(--s1); border-radius: 0; }
+  header.top { gap: 8px; } header.top h1 { flex: 1 0 auto; }
+  .card .head { flex-wrap: wrap; }
+}
+/* ask button: floats on every page so it is always one tap away */
+body { padding-bottom: 76px; }
+.ask-fab { position: fixed; right: 20px; bottom: 20px; z-index: 20; border: 0; border-radius: 999px; padding: 12px 20px; cursor: pointer;
+  background: var(--accent); color: #fff; font-weight: 600; font-size: 15px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.ask-fab:hover { filter: brightness(1.08); }
+.ask-fab[aria-expanded="true"] { display: none; }
+@media (max-width: 759px) { .ask-fab { bottom: calc(76px + env(safe-area-inset-bottom)); right: 14px; } }
+/* will-it-come-back cards */
+.outlooks { display: grid; gap: 10px; }
+.outlook { border-top: 1px solid var(--grid); padding: 10px 0 2px; }
+.outlook:first-child { border-top: 0; padding-top: 0; }
+.outlook .verdict svg { color: var(--muted); }
+.outlook.likely .verdict svg { color: var(--good-text); } .outlook.possible .verdict svg { color: var(--warn-text); }
+.outlook.unlikely .verdict svg { color: var(--crit); }
+.outlook .oh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 4px; }
+.outlook .sym { font-weight: 700; font-size: 16px; }
+.outlook .verdict { font-size: 13px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 5px; }
+.outlook p { margin: 0 0 4px; font-size: 14px; color: var(--ink-2); }
+/* next steps */
+.card.l1 { background: var(--tint); border-color: color-mix(in srgb, var(--s1) 30%, var(--ring)); padding: 20px; }
+.card.l1 h2 { font-size: 22px; font-weight: 700; letter-spacing: -.015em; }
+.headline { font-size: 18px; font-weight: 600; line-height: 1.35; margin: 0 0 14px; max-width: 65ch; text-wrap: balance; }
+.steps { display: grid; gap: 0; list-style: none; margin: 0; padding: 0; }
+.step { border-top: 1px solid color-mix(in srgb, var(--s1) 18%, var(--grid)); padding: 14px 0; }
+.steps > .step:first-child { border-top: 0; padding-top: 4px; }
+.step .row1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.step .num { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; font-weight: 700;
+  display: inline-grid; place-items: center; flex: none; }
+.step .ttl { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; min-width: 0; }
+.steps > li { min-width: 0; }
+.step .why { margin: 4px 0 0; color: var(--ink-2); max-width: 70ch; }
+.step.numbered .why, .step.numbered .acts, .step.numbered details { margin-left: 32px; }
+.step .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.step.done .ttl { text-decoration: line-through; color: var(--muted); }
+.chip { font-size: 12px; border: 1px solid var(--ring); border-radius: 12px; padding: 1px 8px; color: var(--ink-2); overflow-wrap: anywhere; }
+.chip.warn { border-color: transparent; color: var(--ink); background: color-mix(in srgb, var(--warn) 22%, transparent); }
+.chip.when { color: var(--ink); font-weight: 600; }
+.step details { margin-top: 8px; font-size: 14px; }
+.step summary { cursor: pointer; color: var(--s1); font-size: 13px; }
+.step ul { margin: 4px 0 6px; padding-left: 20px; }
+.step .lbl { color: var(--ink-2); font-size: 12px; font-weight: 600; margin-top: 6px; }
+.more-list > summary { cursor: pointer; color: var(--s1); margin-top: 10px; font-size: 14px; }
+.good-box { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+/* advisor */
+.adv-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .adv-grid { grid-template-columns: 1fr 1fr; } }
+.adv h3 { font-size: 14px; margin: 16px 0 6px; }
+.adv h3:first-child { margin-top: 0; }
+.sugs { display: grid; gap: 10px; }
+.sug { border: 1px solid var(--ring); border-radius: 10px; padding: 10px 12px; }
+.sug.blocked { opacity: .6; }
+.sug .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.sug .act { font-size: 12px; font-weight: 700; letter-spacing: .4px; border-radius: 6px; padding: 1px 7px; background: var(--wash); }
+.sug .act.buy { color: var(--good-text); } .sug .act.sell { color: var(--crit); }
+.sug .sym { font-weight: 600; }
+.sug .meta { color: var(--ink-2); font-size: 13px; }
+.sug .thesis { margin: 4px 0 0; }
+.sug details { margin-top: 6px; font-size: 14px; }
+.sug summary { cursor: pointer; color: var(--s1); font-size: 13px; }
+.sug ul { margin: 4px 0 6px; padding-left: 20px; }
+.sug .lbl { color: var(--ink-2); font-size: 12px; font-weight: 600; margin-top: 6px; }
+.check { font-size: 13px; color: var(--ink-2); }
+.check.block { color: var(--crit); font-weight: 600; }
+.src a, .adv a { color: var(--s1); overflow-wrap: anywhere; }
+.pill { font-size: 12px; color: var(--ink-2); border: 1px solid var(--ring); border-radius: 999px; padding: 0 8px; white-space: nowrap; }
+.pos { color: var(--good-text); } .neg { color: var(--crit); }
+.div-row { display: grid; grid-template-columns: minmax(90px, 170px) 1fr 64px; align-items: center; gap: 10px; padding: 2px 6px; font-size: 13px; }
+.div-track { position: relative; height: 12px; }
+.div-track .mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--axis); }
+.div-track .b { position: absolute; top: 0; height: 12px; min-width: 2px; }
+.div-track .b.up { left: 50%; background: var(--s1); border-radius: 0 4px 4px 0; }
+.div-track .b.down { right: 50%; background: var(--s2); border-radius: 4px 0 0 4px; }
+/* chat */
+aside.chat { display: flex; flex-direction: column; position: fixed; top: 0; right: 0; bottom: 0; z-index: 30;
+  width: min(440px, 100%); border-radius: 12px 0 0 12px; box-shadow: -8px 0 32px rgba(0,0,0,.18);
+  transform: translateX(105%); visibility: hidden; transition: transform .2s, visibility 0s .2s; }
+aside.chat.open { transform: none; visibility: visible; transition: transform .2s; }
+@media (max-width: 759px) { aside.chat { border-radius: 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .chat .head { flex-wrap: nowrap; } .chat .head h2 { font-size: 17px; flex: 1; min-width: 0; } .chat .head .spacer { display: none; } }
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 25; }
+.chat .msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
+.msg { max-width: 92%; padding: 9px 12px; border-radius: 12px; overflow-wrap: anywhere; }
+.msg.user { align-self: flex-end; background: var(--accent); color: #fff; white-space: pre-wrap; }
+.msg.bot { align-self: flex-start; background: var(--wash); }
+.msg.err { align-self: flex-start; border: 1px solid var(--crit); }
+.msg p { margin: 0 0 6px; } .msg p:last-child { margin-bottom: 0; }
+.msg ul, .msg ol { margin: 4px 0 6px; padding-left: 20px; }
+.msg code { background: var(--wash); border-radius: 4px; padding: 0 4px; font-size: 13px; }
+.msg.user code { background: rgba(255,255,255,.2); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.chat form { display: flex; gap: 8px; align-items: flex-end; }
+.chat textarea { flex: 1; resize: none; min-height: 42px; max-height: 140px; background: var(--page); border: 1px solid var(--ring);
+  border-radius: 10px; padding: 9px 11px; }
+.foot { color: var(--ink-2); font-size: 12px; margin-top: 8px; }
+dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--ring); border-radius: 12px; padding: 18px; max-width: 460px; width: calc(100% - 32px); }
+dialog::backdrop { background: rgba(0,0,0,.4); }
+dialog label { display: grid; grid-template-columns: 1fr 140px; gap: 10px; align-items: center; margin: 8px 0; }
+dialog input { background: var(--page); border: 1px solid var(--ring); border-radius: 8px; padding: 6px 8px; width: 100%; }
+.dots::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+@keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+@media (prefers-reduced-motion: reduce) { .dots::after { animation: none; content: "..."; } main, aside.chat { transition: none; } }
+</style>
+</head>
+<body><div style="background:#fff3cd;color:#222;padding:8px 16px;font:14px system-ui;text-align:center">Demo with fake data. Nothing here is real, and nothing you click leaves this page.</div>
+<div class="wrap">
+  <button class="ask-fab" id="open-chat" type="button" aria-expanded="false" aria-controls="chat" aria-label="Ask a question about your finances" title="Ask a question (press /)">Ask a question</button>
+  <header class="top">
+    <h1>fintrack</h1>
+    <nav class="tabs" role="tablist" aria-label="Sections" id="tabs">
+      <button class="tab" role="tab" id="tab-home" aria-controls="panel-home" type="button" data-tab="home"><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"/></svg></span>Home</button>
+      <button class="tab" role="tab" id="tab-invest" aria-controls="panel-invest" type="button" data-tab="invest"><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></span>Invest</button>
+      <button class="tab" role="tab" id="tab-spend" aria-controls="panel-spend" type="button" data-tab="spend"><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg></span>Spend</button>
+    </nav>
+    <span class="spacer"></span>
+    <span class="muted" id="status" aria-live="polite"></span>
+    <span class="mw" id="month-wrap" hidden>
+      <label class="muted" for="month">Month</label>
+      <select id="month" class="btn"></select>
+    </span>
+    <button class="btn" id="refresh" type="button">Refresh</button>
+    <details class="menu" id="data-menu"><summary class="btn">Data</summary>
+      <div class="pop">
+        <button id="open-balances" type="button">Update balances</button>
+        <button id="import-btn" type="button">Import statement</button>
+      </div>
+    </details>
+    <input type="file" id="import-file" accept=".csv,.ofx,.qfx,.pdf" multiple hidden>
+  </header>
+
+  <div class="layout">
+    <main id="main" aria-busy="false">
+      <div class="panel" id="panel-home" role="tabpanel" aria-labelledby="tab-home" tabindex="-1" hidden>
+      <section class="kpis" id="kpis" aria-label="Net worth summary"></section>
+      <section class="card" id="kpi-detail" aria-live="polite" hidden></section>
+      <section class="card l1" id="card-steps-home" aria-labelledby="steps-home-h">
+        <div class="head"><h2 id="steps-home-h">Your next steps</h2><span class="sub" id="steps-home-sub"></span></div>
+        <div id="steps-home"><p class="muted">Loading your plan…</p></div>
+      </section>
+      <section class="card" id="card-insights">
+        <div class="head"><h2>Heads up</h2><span class="sub" id="ins-sub"></span></div>
+        <div id="insights" class="insights"></div>
+      </section>
+      <section class="card" id="card-networth">
+        <div class="head"><h2>Net worth over time</h2><span class="sub" id="nw-sub"></span><span class="spacer"></span>
+          <button class="btn small" data-table-toggle="networth" type="button" aria-pressed="false">Table</button></div>
+        <div id="nw-chart" class="chart"></div>
+      </section>
+      </div>
+      <div class="panel" id="panel-invest" role="tabpanel" aria-labelledby="tab-invest" tabindex="-1" hidden>
+      <section class="card l1" id="card-steps" aria-labelledby="steps-h">
+        <div class="head"><h2 id="steps-h">Next steps</h2><span class="sub" id="adv-sub"></span><span class="spacer"></span>
+          <label class="muted" style="font-size:13px"><input type="checkbox" id="adv-web" checked> include news</label>
+          <button class="btn small primary" id="adv-run" type="button">Get new advice</button></div>
+        <p class="disclaim" id="adv-disclaimer">Informational only, not financial advice. Ideas to research, not orders.</p>
+        <div id="adv-status" class="muted" aria-live="polite" style="margin:8px 0"></div>
+        <div id="steps-full"><p class="muted">Loading your plan…</p></div>
+      </section>
+      <section class="card adv" id="card-advisor">
+        <div class="head"><h2>Your portfolio</h2><span class="sub" id="pf-sub"></span></div>
+        <div id="adv-body"></div>
+      </section>
+      <section class="card" id="card-portfolio">
+        <div class="head"><h2>Targets and mix</h2></div>
+        <div id="portfolio"></div>
+      </section>
+      </div>
+      <div class="panel" id="panel-spend" role="tabpanel" aria-labelledby="tab-spend" tabindex="-1" hidden>
+      <section class="card" id="card-needs" hidden>
+        <div class="head"><h2>Needs your category</h2><span class="sub" id="needs-sub"></span></div>
+        <div id="needs" class="rows"></div>
+      </section>
+      <section class="card" id="card-cashflow">
+        <div class="head"><h2>Income and spending</h2><span class="sub">transfers between your accounts excluded</span><span class="spacer"></span>
+          <button class="btn small" data-table-toggle="cashflow" type="button" aria-pressed="false">Table</button></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>Income</span><span><i style="background:var(--s2)"></i>Spending</span></div>
+        <div id="cf-chart" class="chart"></div>
+      </section>
+      <section class="card" id="card-categories">
+        <div class="head"><h2>Where the money went</h2><span class="sub" id="cat-sub"></span></div>
+        <div id="cats" class="rows"></div>
+        <div id="txns" style="margin-top:12px"></div>
+      </section>
+      <div class="grid2">
+        <section class="card"><div class="head"><h2>Recurring charges</h2><span class="sub" id="rec-sub"></span></div><div id="recurring"></div></section>
+        <section class="card"><div class="head"><h2>Top merchants</h2><span class="sub" id="mer-sub"></span></div><div id="merchants"></div></section>
+      </div>
+      </div>
+
+      <p class="foot">Informational only, not financial advice. Everything on this page is computed on your computer from your own data.</p>
+    </main>
+  </div>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="card chat" id="chat" aria-label="Chat" role="dialog" aria-modal="true">
+    <div class="head"><h2>Ask about your money</h2><span class="spacer"></span>
+      <button class="btn small" id="new-chat" type="button">New chat</button>
+      <button class="btn small" id="close-chat" type="button" aria-label="Close chat">Close</button></div>
+    <div class="msgs" id="msgs" aria-live="polite">
+      <div class="msg bot"><p>I know your spending, balances, goals and investments. Ask me whether to buy something, what to do next with your portfolio, or how a plan would play out.</p></div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <form id="chat-form">
+      <textarea id="chat-input" rows="1" placeholder="Should I buy a $400 jacket?" aria-label="Message"></textarea>
+      <button class="btn primary" id="send" type="submit">Send</button>
+    </form>
+    <div class="foot">Your message and a summary of your finances go to Anthropic through Claude Code to answer. Nothing else leaves this computer.</div>
+  </aside>
+</div>
+
+<dialog id="pdf">
+  <form method="dialog" id="pdf-form">
+    <h2 style="margin:0 0 4px;font-size:16px">Import a PDF statement</h2>
+    <p class="muted" id="pdf-note" style="margin:0 0 8px">Claude Code reads the PDF; its contents go to Anthropic, like the chat does. Nothing is saved until you click Import.</p>
+    <div id="pdf-body"></div>
+    <div id="pdf-acct" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px" hidden>
+      <label>Account <input id="pdf-account" list="pdf-accounts" class="btn" style="width:160px"></label>
+      <datalist id="pdf-accounts"></datalist>
+      <label>Type <select id="pdf-kind" class="btn"><option value="credit">Credit card</option><option value="checking">Checking</option><option value="savings">Savings</option></select></label>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button class="btn" type="button" id="pdf-cancel">Cancel</button>
+      <button class="btn primary" type="submit" id="pdf-save" disabled>Import</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="bal">
+  <form method="dialog" id="bal-form">
+    <h2 style="margin:0 0 4px;font-size:16px">Update balances</h2>
+    <p class="muted" style="margin:0 0 8px">Enter what each account holds today. For credit cards, enter what you owe. Leave blank to skip.</p>
+    <div id="bal-rows"></div>
+    <p class="muted" id="bal-note" style="margin:8px 0 0"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="btn" value="cancel" type="button" id="bal-cancel">Cancel</button>
+      <button class="btn primary" value="save" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+
+<script>
+(() => {
+  const DATA = {"default_month": "2026-10", "summaries": {"2026-07": {"month": "2026-07", "latest_month": "2026-10", "months_available": ["2026-07", "2026-08", "2026-09", "2026-10"], "networth": {"cash_cents": 1934520, "investments_cents": 1510000, "debt_cents": 145064, "net_worth_cents": 3299456, "investments_source": "positions", "accounts": [{"account": "bofa-checking", "kind": "checking", "balance_cents": 560000, "as_of": "2026-11-03", "counted": true}, {"account": "demo-checking", "kind": "checking", "balance_cents": 120000, "as_of": "2026-11-03", "counted": true}, {"account": "venmo", "kind": "checking", "balance_cents": 4520, "as_of": "2026-11-03", "counted": true}, {"account": "amex", "kind": "credit", "balance_cents": -30000, "as_of": "2026-11-03", "counted": true}, {"account": "chase-sapphire", "kind": "credit", "balance_cents": -115064, "as_of": "2026-11-03", "counted": true}, {"account": "demo-savings", "kind": "savings", "balance_cents": 1250000, "as_of": "2026-11-03", "counted": true}], "missing_balances": []}, "net_worth_history": [{"date": "2026-07-06", "cash_cents": 1663687, "investments_cents": 1238200, "debt_cents": 181330, "net_worth_cents": 2720557}, {"date": "2026-08-05", "cash_cents": 1750740, "investments_cents": 1306150, "debt_cents": 169724, "net_worth_cents": 2887166}, {"date": "2026-09-04", "cash_cents": 1837794, "investments_cents": 1374099, "debt_cents": 158119, "net_worth_cents": 3053774}, {"date": "2026-10-04", "cash_cents": 1924847, "investments_cents": 1442050, "debt_cents": 146514, "net_worth_cents": 3220383}, {"date": "2026-11-03", "cash_cents": 1934520, "investments_cents": 1510000, "debt_cents": 145064, "net_worth_cents": 3299456}], "cashflow": [{"month": "2026-07", "income": 400000, "spending": 227059, "net": 172941, "savings_rate": 0.4323525}, {"month": "2026-08", "income": 400000, "spending": 227059, "net": 172941, "savings_rate": 0.4323525}, {"month": "2026-09", "income": 401234, "spending": 227059, "net": 174175, "savings_rate": 0.4340983067237572}, {"month": "2026-10", "income": 801301, "spending": 259619, "net": 541682, "savings_rate": 0.6760031498775116}], "categories": [{"category": "Rent", "cents": 210000, "share": 0.9249}, {"category": "Groceries", "cents": 8210, "share": 0.0362}, {"category": "Dining", "cents": 6000, "share": 0.0264}, {"category": "Subscriptions", "cents": 1549, "share": 0.0068}, {"category": "Coffee", "cents": 1300, "share": 0.0057}], "anomalies": [], "top_merchants": [{"merchant": "RENT PAYMENT WEB ID", "cents": 210000, "count": 1}, {"merchant": "TRADER JOE S", "cents": 8210, "count": 1}, {"merchant": "NOPA SAN FRANCISCO", "cents": 6000, "count": 1}, {"merchant": "NETFLIX.COM", "cents": 1549, "count": 1}, {"merchant": "BLUE BOTTLE", "cents": 1300, "count": 2}], "recurring": [{"merchant": "RENT PAYMENT WEB ID", "cadence_days": 31, "typical_cents": 210000, "last_date": "2026-10-02", "count": 4, "annual_cents": 2520000}, {"merchant": "TRADER JOE S", "cadence_days": 31, "typical_cents": 8210, "last_date": "2026-10-12", "count": 4, "annual_cents": 98520}, {"merchant": "NETFLIX.COM", "cadence_days": 31, "typical_cents": 1549, "last_date": "2026-10-03", "count": 4, "annual_cents": 18588}, {"merchant": "BLUE BOTTLE", "cadence_days": 31, "typical_cents": 1300, "last_date": "2026-10-05", "count": 4, "annual_cents": 15600}], "portfolio": {"total_cents": 1510000, "positions": [{"symbol": "FXAIX", "description": "FIDELITY 500 INDEX FUND", "value_cents": 400000, "accounts": ["EXAMPLE 401K", "EXAMPLE INDIVIDUAL"], "quantity": 20.0, "cost_basis_cents": 380000, "unrealized_gain_cents": 20000, "unrealized_gain_pct": 5.3, "weight_pct": 26.5, "asset_class": "US large cap"}, {"symbol": "MSFT", "description": "MICROSOFT CORP", "value_cents": 400000, "accounts": ["EXAMPLE INDIVIDUAL"], "quantity": 10.0, "cost_basis_cents": 300000, "unrealized_gain_cents": 100000, "unrealized_gain_pct": 33.3, "weight_pct": 26.5, "asset_class": "Single stock"}, {"symbol": "SCHX", "description": "SCHWAB US LARGE CAP ETF", "value_cents": 250000, "accounts": ["Roth Contributory IRA ...123"], "quantity": 100.0, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 16.6, "asset_class": "US large cap"}, {"symbol": "SPAXX", "description": "HELD IN MONEY MARKET", "value_cents": 130000, "accounts": ["EXAMPLE 401K", "EXAMPLE INDIVIDUAL"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 8.6, "asset_class": "Cash"}, {"symbol": "NVDA", "description": "NVIDIA CORPORATION", "value_cents": 120000, "accounts": ["EXAMPLE INDIVIDUAL"], "quantity": 8.0, "cost_basis_cents": 160000, "unrealized_gain_cents": -40000, "unrealized_gain_pct": -25.0, "weight_pct": 7.9, "asset_class": "Single stock"}, {"symbol": "SCHF", "description": "SCHWAB INTL EQUITY ETF", "value_cents": 100000, "accounts": ["Roth Contributory IRA ...123"], "quantity": 50.0, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 6.6, "asset_class": "International developed"}, {"symbol": "SCHA", "description": "", "value_cents": 100000, "accounts": ["Example Roth IRA"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 6.6, "asset_class": "US small cap"}, {"symbol": "CASH", "description": "--", "value_cents": 10000, "accounts": ["Roth Contributory IRA ...123"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 0.7, "asset_class": "Cash"}], "by_asset_class": [{"asset_class": "US large cap", "value_cents": 650000, "weight_pct": 43.0}, {"asset_class": "Single stock", "value_cents": 520000, "weight_pct": 34.4}, {"asset_class": "Cash", "value_cents": 140000, "weight_pct": 9.3}, {"asset_class": "International developed", "value_cents": 100000, "weight_pct": 6.6}, {"asset_class": "US small cap", "value_cents": 100000, "weight_pct": 6.6}], "target_drift": [{"symbol": "SCHX", "target_pct": 40, "actual_pct": 54.3, "drift_pp": 14.3, "rebalance_cents": -66000}, {"symbol": "SCHF", "target_pct": 20, "actual_pct": 21.7, "drift_pp": 1.7, "rebalance_cents": -8000}, {"symbol": "SCHA", "target_pct": 25, "actual_pct": 21.7, "drift_pp": -3.3, "rebalance_cents": 15000}, {"symbol": "SCHE", "target_pct": 15, "actual_pct": 0.0, "drift_pp": -15.0, "rebalance_cents": 69000}], "targets_total_cents": 460000, "rebalance_band_pp": 5, "outside_band": ["SCHX", "SCHE"], "policy": "100% equity, global, small-cap and emerging-market tilts, 40+ year horizon. No leveraged ETFs, no single-stock concentration, no sector bets, no crypto in retirement accounts.", "lots": [{"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "MSFT", "value_cents": 400000, "quantity": 10.0, "cost_basis_cents": 300000, "unrealized_gain_cents": 100000}, {"account": "Roth Contributory IRA ...123", "tax_treatment": "tax-advantaged", "symbol": "SCHX", "value_cents": 250000, "quantity": 100.0, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "EXAMPLE 401K", "tax_treatment": "tax-advantaged", "symbol": "FXAIX", "value_cents": 200000, "quantity": 10.0, "cost_basis_cents": 190000, "unrealized_gain_cents": 10000}, {"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "FXAIX", "value_cents": 200000, "quantity": 10.0, "cost_basis_cents": 190000, "unrealized_gain_cents": 10000}, {"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "NVDA", "value_cents": 120000, "quantity": 8.0, "cost_basis_cents": 160000, "unrealized_gain_cents": -40000}, {"account": "Roth Contributory IRA ...123", "tax_treatment": "tax-advantaged", "symbol": "SCHF", "value_cents": 100000, "quantity": 50.0, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "Example Roth IRA", "tax_treatment": "tax-advantaged", "symbol": "SCHA", "value_cents": 100000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "SPAXX", "value_cents": 80000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "EXAMPLE 401K", "tax_treatment": "tax-advantaged", "symbol": "SPAXX", "value_cents": 50000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "Roth Contributory IRA ...123", "tax_treatment": "tax-advantaged", "symbol": "CASH", "value_cents": 10000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}]}, "accounts": [{"name": "amex", "kind": "credit", "transactions": 5, "last_date": "2026-10-15"}, {"name": "bofa-checking", "kind": "checking", "transactions": 5, "last_date": "2026-10-10"}, {"name": "chase-sapphire", "kind": "credit", "transactions": 26, "last_date": "2026-10-25"}, {"name": "demo-checking", "kind": "checking", "transactions": 12, "last_date": "2026-10-25"}, {"name": "demo-savings", "kind": "savings", "transactions": 2, "last_date": "2026-10-31"}, {"name": "fidelity", "kind": "retirement", "transactions": 3, "last_date": "2026-10-15"}, {"name": "venmo", "kind": "checking", "transactions": 3, "last_date": "2026-10-10"}], "all_accounts": [{"name": "amex", "kind": "credit", "balance_cents": -30000}, {"name": "bofa-checking", "kind": "checking", "balance_cents": 560000}, {"name": "chase-sapphire", "kind": "credit", "balance_cents": -115064}, {"name": "demo-checking", "kind": "checking", "balance_cents": 120000}, {"name": "demo-savings", "kind": "savings", "balance_cents": 1250000}, {"name": "venmo", "kind": "checking", "balance_cents": 4520}], "needs_category": [{"merchant": "CITY UTILITIES DES WEB", "n": 1, "total_cents": -8000, "example": "CITY UTILITIES DES:WEB ONLINE ID:XXXXX INDN:JANE DOE CO ID:XXXXX WEB"}, {"merchant": "MYSTERY SHOP 42", "n": 1, "total_cents": -1200, "example": "MYSTERY SHOP 42"}, {"merchant": "HOME GOODS STORE", "n": 1, "total_cents": 1000, "example": "HOME GOODS STORE"}], "category_choices": ["Auto", "Cash", "Coffee", "Dining", "Education", "Entertainment", "Fees", "Fitness", "Food delivery", "Gas", "Gifts", "Groceries", "Health", "Home", "Income", "Insurance", "Interest", "Night out", "Personal", "Pets", "Phone", "Rent", "Rideshare", "Services", "Shopping", "Subscriptions", "Tax refund", "Transfer", "Transit", "Travel", "Utilities", "Zelle received", "Zelle sent"], "insights": [{"level": "good", "title": "Savings rate 43%", "detail": "Over 3 full months you kept $5,200.57 of $12,012.34 income."}, {"level": "note", "title": "Cash covers 8.5 months of spending", "detail": "$19,345.20 in cash and savings against $2,270.59 average monthly spending."}, {"level": "note", "title": "4 recurring charges add up to $26,527.08 a year", "detail": "Largest: Rent Payment Web Id ($2,100.00), Trader Joe S ($82.10), Netflix.Com ($15.49)."}, {"level": "watch", "title": "Portfolio is outside your rebalance band", "detail": "SCHX is 54.3% vs a 40% target; SCHE is 0.0% vs a 15% target (band is +/-5 points). Your own policy decides what to do."}, {"level": "watch", "title": "Some accounts look out of date", "detail": "No new transactions from: bofa-checking (24 days), venmo (24 days)."}, {"level": "good", "title": "Net worth up $5,788.99", "detail": "From $27,205.57 on 2026-07-06 to $32,994.56 on 2026-11-03."}]}, "2026-08": {"month": "2026-08", "latest_month": "2026-10", "months_available": ["2026-07", "2026-08", "2026-09", "2026-10"], "networth": {"cash_cents": 1934520, "investments_cents": 1510000, "debt_cents": 145064, "net_worth_cents": 3299456, "investments_source": "positions", "accounts": [{"account": "bofa-checking", "kind": "checking", "balance_cents": 560000, "as_of": "2026-11-03", "counted": true}, {"account": "demo-checking", "kind": "checking", "balance_cents": 120000, "as_of": "2026-11-03", "counted": true}, {"account": "venmo", "kind": "checking", "balance_cents": 4520, "as_of": "2026-11-03", "counted": true}, {"account": "amex", "kind": "credit", "balance_cents": -30000, "as_of": "2026-11-03", "counted": true}, {"account": "chase-sapphire", "kind": "credit", "balance_cents": -115064, "as_of": "2026-11-03", "counted": true}, {"account": "demo-savings", "kind": "savings", "balance_cents": 1250000, "as_of": "2026-11-03", "counted": true}], "missing_balances": []}, "net_worth_history": [{"date": "2026-07-06", "cash_cents": 1663687, "investments_cents": 1238200, "debt_cents": 181330, "net_worth_cents": 2720557}, {"date": "2026-08-05", "cash_cents": 1750740, "investments_cents": 1306150, "debt_cents": 169724, "net_worth_cents": 2887166}, {"date": "2026-09-04", "cash_cents": 1837794, "investments_cents": 1374099, "debt_cents": 158119, "net_worth_cents": 3053774}, {"date": "2026-10-04", "cash_cents": 1924847, "investments_cents": 1442050, "debt_cents": 146514, "net_worth_cents": 3220383}, {"date": "2026-11-03", "cash_cents": 1934520, "investments_cents": 1510000, "debt_cents": 145064, "net_worth_cents": 3299456}], "cashflow": [{"month": "2026-07", "income": 400000, "spending": 227059, "net": 172941, "savings_rate": 0.4323525}, {"month": "2026-08", "income": 400000, "spending": 227059, "net": 172941, "savings_rate": 0.4323525}, {"month": "2026-09", "income": 401234, "spending": 227059, "net": 174175, "savings_rate": 0.4340983067237572}, {"month": "2026-10", "income": 801301, "spending": 259619, "net": 541682, "savings_rate": 0.6760031498775116}], "categories": [{"category": "Rent", "cents": 210000, "share": 0.9249}, {"category": "Groceries", "cents": 8210, "share": 0.0362}, {"category": "Dining", "cents": 6000, "share": 0.0264}, {"category": "Subscriptions", "cents": 1549, "share": 0.0068}, {"category": "Coffee", "cents": 1300, "share": 0.0057}], "anomalies": [["Rent", 210000, 0], ["Groceries", 8210, 0], ["Dining", 6000, 0]], "top_merchants": [{"merchant": "RENT PAYMENT WEB ID", "cents": 210000, "count": 1}, {"merchant": "TRADER JOE S", "cents": 8210, "count": 1}, {"merchant": "NOPA SAN FRANCISCO", "cents": 6000, "count": 1}, {"merchant": "NETFLIX.COM", "cents": 1549, "count": 1}, {"merchant": "BLUE BOTTLE", "cents": 1300, "count": 2}], "recurring": [{"merchant": "RENT PAYMENT WEB ID", "cadence_days": 31, "typical_cents": 210000, "last_date": "2026-10-02", "count": 4, "annual_cents": 2520000}, {"merchant": "TRADER JOE S", "cadence_days": 31, "typical_cents": 8210, "last_date": "2026-10-12", "count": 4, "annual_cents": 98520}, {"merchant": "NETFLIX.COM", "cadence_days": 31, "typical_cents": 1549, "last_date": "2026-10-03", "count": 4, "annual_cents": 18588}, {"merchant": "BLUE BOTTLE", "cadence_days": 31, "typical_cents": 1300, "last_date": "2026-10-05", "count": 4, "annual_cents": 15600}], "portfolio": {"total_cents": 1510000, "positions": [{"symbol": "FXAIX", "description": "FIDELITY 500 INDEX FUND", "value_cents": 400000, "accounts": ["EXAMPLE 401K", "EXAMPLE INDIVIDUAL"], "quantity": 20.0, "cost_basis_cents": 380000, "unrealized_gain_cents": 20000, "unrealized_gain_pct": 5.3, "weight_pct": 26.5, "asset_class": "US large cap"}, {"symbol": "MSFT", "description": "MICROSOFT CORP", "value_cents": 400000, "accounts": ["EXAMPLE INDIVIDUAL"], "quantity": 10.0, "cost_basis_cents": 300000, "unrealized_gain_cents": 100000, "unrealized_gain_pct": 33.3, "weight_pct": 26.5, "asset_class": "Single stock"}, {"symbol": "SCHX", "description": "SCHWAB US LARGE CAP ETF", "value_cents": 250000, "accounts": ["Roth Contributory IRA ...123"], "quantity": 100.0, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 16.6, "asset_class": "US large cap"}, {"symbol": "SPAXX", "description": "HELD IN MONEY MARKET", "value_cents": 130000, "accounts": ["EXAMPLE 401K", "EXAMPLE INDIVIDUAL"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 8.6, "asset_class": "Cash"}, {"symbol": "NVDA", "description": "NVIDIA CORPORATION", "value_cents": 120000, "accounts": ["EXAMPLE INDIVIDUAL"], "quantity": 8.0, "cost_basis_cents": 160000, "unrealized_gain_cents": -40000, "unrealized_gain_pct": -25.0, "weight_pct": 7.9, "asset_class": "Single stock"}, {"symbol": "SCHF", "description": "SCHWAB INTL EQUITY ETF", "value_cents": 100000, "accounts": ["Roth Contributory IRA ...123"], "quantity": 50.0, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 6.6, "asset_class": "International developed"}, {"symbol": "SCHA", "description": "", "value_cents": 100000, "accounts": ["Example Roth IRA"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 6.6, "asset_class": "US small cap"}, {"symbol": "CASH", "description": "--", "value_cents": 10000, "accounts": ["Roth Contributory IRA ...123"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 0.7, "asset_class": "Cash"}], "by_asset_class": [{"asset_class": "US large cap", "value_cents": 650000, "weight_pct": 43.0}, {"asset_class": "Single stock", "value_cents": 520000, "weight_pct": 34.4}, {"asset_class": "Cash", "value_cents": 140000, "weight_pct": 9.3}, {"asset_class": "International developed", "value_cents": 100000, "weight_pct": 6.6}, {"asset_class": "US small cap", "value_cents": 100000, "weight_pct": 6.6}], "target_drift": [{"symbol": "SCHX", "target_pct": 40, "actual_pct": 54.3, "drift_pp": 14.3, "rebalance_cents": -66000}, {"symbol": "SCHF", "target_pct": 20, "actual_pct": 21.7, "drift_pp": 1.7, "rebalance_cents": -8000}, {"symbol": "SCHA", "target_pct": 25, "actual_pct": 21.7, "drift_pp": -3.3, "rebalance_cents": 15000}, {"symbol": "SCHE", "target_pct": 15, "actual_pct": 0.0, "drift_pp": -15.0, "rebalance_cents": 69000}], "targets_total_cents": 460000, "rebalance_band_pp": 5, "outside_band": ["SCHX", "SCHE"], "policy": "100% equity, global, small-cap and emerging-market tilts, 40+ year horizon. No leveraged ETFs, no single-stock concentration, no sector bets, no crypto in retirement accounts.", "lots": [{"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "MSFT", "value_cents": 400000, "quantity": 10.0, "cost_basis_cents": 300000, "unrealized_gain_cents": 100000}, {"account": "Roth Contributory IRA ...123", "tax_treatment": "tax-advantaged", "symbol": "SCHX", "value_cents": 250000, "quantity": 100.0, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "EXAMPLE 401K", "tax_treatment": "tax-advantaged", "symbol": "FXAIX", "value_cents": 200000, "quantity": 10.0, "cost_basis_cents": 190000, "unrealized_gain_cents": 10000}, {"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "FXAIX", "value_cents": 200000, "quantity": 10.0, "cost_basis_cents": 190000, "unrealized_gain_cents": 10000}, {"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "NVDA", "value_cents": 120000, "quantity": 8.0, "cost_basis_cents": 160000, "unrealized_gain_cents": -40000}, {"account": "Roth Contributory IRA ...123", "tax_treatment": "tax-advantaged", "symbol": "SCHF", "value_cents": 100000, "quantity": 50.0, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "Example Roth IRA", "tax_treatment": "tax-advantaged", "symbol": "SCHA", "value_cents": 100000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "SPAXX", "value_cents": 80000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "EXAMPLE 401K", "tax_treatment": "tax-advantaged", "symbol": "SPAXX", "value_cents": 50000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "Roth Contributory IRA ...123", "tax_treatment": "tax-advantaged", "symbol": "CASH", "value_cents": 10000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}]}, "accounts": [{"name": "amex", "kind": "credit", "transactions": 5, "last_date": "2026-10-15"}, {"name": "bofa-checking", "kind": "checking", "transactions": 5, "last_date": "2026-10-10"}, {"name": "chase-sapphire", "kind": "credit", "transactions": 26, "last_date": "2026-10-25"}, {"name": "demo-checking", "kind": "checking", "transactions": 12, "last_date": "2026-10-25"}, {"name": "demo-savings", "kind": "savings", "transactions": 2, "last_date": "2026-10-31"}, {"name": "fidelity", "kind": "retirement", "transactions": 3, "last_date": "2026-10-15"}, {"name": "venmo", "kind": "checking", "transactions": 3, "last_date": "2026-10-10"}], "all_accounts": [{"name": "amex", "kind": "credit", "balance_cents": -30000}, {"name": "bofa-checking", "kind": "checking", "balance_cents": 560000}, {"name": "chase-sapphire", "kind": "credit", "balance_cents": -115064}, {"name": "demo-checking", "kind": "checking", "balance_cents": 120000}, {"name": "demo-savings", "kind": "savings", "balance_cents": 1250000}, {"name": "venmo", "kind": "checking", "balance_cents": 4520}], "needs_category": [{"merchant": "CITY UTILITIES DES WEB", "n": 1, "total_cents": -8000, "example": "CITY UTILITIES DES:WEB ONLINE ID:XXXXX INDN:JANE DOE CO ID:XXXXX WEB"}, {"merchant": "MYSTERY SHOP 42", "n": 1, "total_cents": -1200, "example": "MYSTERY SHOP 42"}, {"merchant": "HOME GOODS STORE", "n": 1, "total_cents": 1000, "example": "HOME GOODS STORE"}], "category_choices": ["Auto", "Cash", "Coffee", "Dining", "Education", "Entertainment", "Fees", "Fitness", "Food delivery", "Gas", "Gifts", "Groceries", "Health", "Home", "Income", "Insurance", "Interest", "Night out", "Personal", "Pets", "Phone", "Rent", "Rideshare", "Services", "Shopping", "Subscriptions", "Tax refund", "Transfer", "Transit", "Travel", "Utilities", "Zelle received", "Zelle sent"], "insights": [{"level": "good", "title": "Savings rate 43%", "detail": "Over 3 full months you kept $5,200.57 of $12,012.34 income."}, {"level": "note", "title": "Cash covers 8.5 months of spending", "detail": "$19,345.20 in cash and savings against $2,270.59 average monthly spending."}, {"level": "watch", "title": "Rent is running high", "detail": "$2,100.00 so far in 2026-08 against a usual $0.00 (median of the 3 months before)."}, {"level": "watch", "title": "Groceries is running high", "detail": "$82.10 so far in 2026-08 against a usual $0.00 (median of the 3 months before)."}, {"level": "watch", "title": "Dining is running high", "detail": "$60.00 so far in 2026-08 against a usual $0.00 (median of the 3 months before)."}, {"level": "note", "title": "4 recurring charges add up to $26,527.08 a year", "detail": "Largest: Rent Payment Web Id ($2,100.00), Trader Joe S ($82.10), Netflix.Com ($15.49)."}, {"level": "watch", "title": "Portfolio is outside your rebalance band", "detail": "SCHX is 54.3% vs a 40% target; SCHE is 0.0% vs a 15% target (band is +/-5 points). Your own policy decides what to do."}, {"level": "watch", "title": "Some accounts look out of date", "detail": "No new transactions from: bofa-checking (24 days), venmo (24 days)."}, {"level": "good", "title": "Net worth up $5,788.99", "detail": "From $27,205.57 on 2026-07-06 to $32,994.56 on 2026-11-03."}]}, "2026-09": {"month": "2026-09", "latest_month": "2026-10", "months_available": ["2026-07", "2026-08", "2026-09", "2026-10"], "networth": {"cash_cents": 1934520, "investments_cents": 1510000, "debt_cents": 145064, "net_worth_cents": 3299456, "investments_source": "positions", "accounts": [{"account": "bofa-checking", "kind": "checking", "balance_cents": 560000, "as_of": "2026-11-03", "counted": true}, {"account": "demo-checking", "kind": "checking", "balance_cents": 120000, "as_of": "2026-11-03", "counted": true}, {"account": "venmo", "kind": "checking", "balance_cents": 4520, "as_of": "2026-11-03", "counted": true}, {"account": "amex", "kind": "credit", "balance_cents": -30000, "as_of": "2026-11-03", "counted": true}, {"account": "chase-sapphire", "kind": "credit", "balance_cents": -115064, "as_of": "2026-11-03", "counted": true}, {"account": "demo-savings", "kind": "savings", "balance_cents": 1250000, "as_of": "2026-11-03", "counted": true}], "missing_balances": []}, "net_worth_history": [{"date": "2026-07-06", "cash_cents": 1663687, "investments_cents": 1238200, "debt_cents": 181330, "net_worth_cents": 2720557}, {"date": "2026-08-05", "cash_cents": 1750740, "investments_cents": 1306150, "debt_cents": 169724, "net_worth_cents": 2887166}, {"date": "2026-09-04", "cash_cents": 1837794, "investments_cents": 1374099, "debt_cents": 158119, "net_worth_cents": 3053774}, {"date": "2026-10-04", "cash_cents": 1924847, "investments_cents": 1442050, "debt_cents": 146514, "net_worth_cents": 3220383}, {"date": "2026-11-03", "cash_cents": 1934520, "investments_cents": 1510000, "debt_cents": 145064, "net_worth_cents": 3299456}], "cashflow": [{"month": "2026-07", "income": 400000, "spending": 227059, "net": 172941, "savings_rate": 0.4323525}, {"month": "2026-08", "income": 400000, "spending": 227059, "net": 172941, "savings_rate": 0.4323525}, {"month": "2026-09", "income": 401234, "spending": 227059, "net": 174175, "savings_rate": 0.4340983067237572}, {"month": "2026-10", "income": 801301, "spending": 259619, "net": 541682, "savings_rate": 0.6760031498775116}], "categories": [{"category": "Rent", "cents": 210000, "share": 0.9249}, {"category": "Groceries", "cents": 8210, "share": 0.0362}, {"category": "Dining", "cents": 6000, "share": 0.0264}, {"category": "Subscriptions", "cents": 1549, "share": 0.0068}, {"category": "Coffee", "cents": 1300, "share": 0.0057}], "anomalies": [], "top_merchants": [{"merchant": "RENT PAYMENT WEB ID", "cents": 210000, "count": 1}, {"merchant": "TRADER JOE S", "cents": 8210, "count": 1}, {"merchant": "NOPA SAN FRANCISCO", "cents": 6000, "count": 1}, {"merchant": "NETFLIX.COM", "cents": 1549, "count": 1}, {"merchant": "BLUE BOTTLE", "cents": 1300, "count": 2}], "recurring": [{"merchant": "RENT PAYMENT WEB ID", "cadence_days": 31, "typical_cents": 210000, "last_date": "2026-10-02", "count": 4, "annual_cents": 2520000}, {"merchant": "TRADER JOE S", "cadence_days": 31, "typical_cents": 8210, "last_date": "2026-10-12", "count": 4, "annual_cents": 98520}, {"merchant": "NETFLIX.COM", "cadence_days": 31, "typical_cents": 1549, "last_date": "2026-10-03", "count": 4, "annual_cents": 18588}, {"merchant": "BLUE BOTTLE", "cadence_days": 31, "typical_cents": 1300, "last_date": "2026-10-05", "count": 4, "annual_cents": 15600}], "portfolio": {"total_cents": 1510000, "positions": [{"symbol": "FXAIX", "description": "FIDELITY 500 INDEX FUND", "value_cents": 400000, "accounts": ["EXAMPLE 401K", "EXAMPLE INDIVIDUAL"], "quantity": 20.0, "cost_basis_cents": 380000, "unrealized_gain_cents": 20000, "unrealized_gain_pct": 5.3, "weight_pct": 26.5, "asset_class": "US large cap"}, {"symbol": "MSFT", "description": "MICROSOFT CORP", "value_cents": 400000, "accounts": ["EXAMPLE INDIVIDUAL"], "quantity": 10.0, "cost_basis_cents": 300000, "unrealized_gain_cents": 100000, "unrealized_gain_pct": 33.3, "weight_pct": 26.5, "asset_class": "Single stock"}, {"symbol": "SCHX", "description": "SCHWAB US LARGE CAP ETF", "value_cents": 250000, "accounts": ["Roth Contributory IRA ...123"], "quantity": 100.0, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 16.6, "asset_class": "US large cap"}, {"symbol": "SPAXX", "description": "HELD IN MONEY MARKET", "value_cents": 130000, "accounts": ["EXAMPLE 401K", "EXAMPLE INDIVIDUAL"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 8.6, "asset_class": "Cash"}, {"symbol": "NVDA", "description": "NVIDIA CORPORATION", "value_cents": 120000, "accounts": ["EXAMPLE INDIVIDUAL"], "quantity": 8.0, "cost_basis_cents": 160000, "unrealized_gain_cents": -40000, "unrealized_gain_pct": -25.0, "weight_pct": 7.9, "asset_class": "Single stock"}, {"symbol": "SCHF", "description": "SCHWAB INTL EQUITY ETF", "value_cents": 100000, "accounts": ["Roth Contributory IRA ...123"], "quantity": 50.0, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 6.6, "asset_class": "International developed"}, {"symbol": "SCHA", "description": "", "value_cents": 100000, "accounts": ["Example Roth IRA"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 6.6, "asset_class": "US small cap"}, {"symbol": "CASH", "description": "--", "value_cents": 10000, "accounts": ["Roth Contributory IRA ...123"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 0.7, "asset_class": "Cash"}], "by_asset_class": [{"asset_class": "US large cap", "value_cents": 650000, "weight_pct": 43.0}, {"asset_class": "Single stock", "value_cents": 520000, "weight_pct": 34.4}, {"asset_class": "Cash", "value_cents": 140000, "weight_pct": 9.3}, {"asset_class": "International developed", "value_cents": 100000, "weight_pct": 6.6}, {"asset_class": "US small cap", "value_cents": 100000, "weight_pct": 6.6}], "target_drift": [{"symbol": "SCHX", "target_pct": 40, "actual_pct": 54.3, "drift_pp": 14.3, "rebalance_cents": -66000}, {"symbol": "SCHF", "target_pct": 20, "actual_pct": 21.7, "drift_pp": 1.7, "rebalance_cents": -8000}, {"symbol": "SCHA", "target_pct": 25, "actual_pct": 21.7, "drift_pp": -3.3, "rebalance_cents": 15000}, {"symbol": "SCHE", "target_pct": 15, "actual_pct": 0.0, "drift_pp": -15.0, "rebalance_cents": 69000}], "targets_total_cents": 460000, "rebalance_band_pp": 5, "outside_band": ["SCHX", "SCHE"], "policy": "100% equity, global, small-cap and emerging-market tilts, 40+ year horizon. No leveraged ETFs, no single-stock concentration, no sector bets, no crypto in retirement accounts.", "lots": [{"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "MSFT", "value_cents": 400000, "quantity": 10.0, "cost_basis_cents": 300000, "unrealized_gain_cents": 100000}, {"account": "Roth Contributory IRA ...123", "tax_treatment": "tax-advantaged", "symbol": "SCHX", "value_cents": 250000, "quantity": 100.0, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "EXAMPLE 401K", "tax_treatment": "tax-advantaged", "symbol": "FXAIX", "value_cents": 200000, "quantity": 10.0, "cost_basis_cents": 190000, "unrealized_gain_cents": 10000}, {"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "FXAIX", "value_cents": 200000, "quantity": 10.0, "cost_basis_cents": 190000, "unrealized_gain_cents": 10000}, {"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "NVDA", "value_cents": 120000, "quantity": 8.0, "cost_basis_cents": 160000, "unrealized_gain_cents": -40000}, {"account": "Roth Contributory IRA ...123", "tax_treatment": "tax-advantaged", "symbol": "SCHF", "value_cents": 100000, "quantity": 50.0, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "Example Roth IRA", "tax_treatment": "tax-advantaged", "symbol": "SCHA", "value_cents": 100000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "SPAXX", "value_cents": 80000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "EXAMPLE 401K", "tax_treatment": "tax-advantaged", "symbol": "SPAXX", "value_cents": 50000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "Roth Contributory IRA ...123", "tax_treatment": "tax-advantaged", "symbol": "CASH", "value_cents": 10000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}]}, "accounts": [{"name": "amex", "kind": "credit", "transactions": 5, "last_date": "2026-10-15"}, {"name": "bofa-checking", "kind": "checking", "transactions": 5, "last_date": "2026-10-10"}, {"name": "chase-sapphire", "kind": "credit", "transactions": 26, "last_date": "2026-10-25"}, {"name": "demo-checking", "kind": "checking", "transactions": 12, "last_date": "2026-10-25"}, {"name": "demo-savings", "kind": "savings", "transactions": 2, "last_date": "2026-10-31"}, {"name": "fidelity", "kind": "retirement", "transactions": 3, "last_date": "2026-10-15"}, {"name": "venmo", "kind": "checking", "transactions": 3, "last_date": "2026-10-10"}], "all_accounts": [{"name": "amex", "kind": "credit", "balance_cents": -30000}, {"name": "bofa-checking", "kind": "checking", "balance_cents": 560000}, {"name": "chase-sapphire", "kind": "credit", "balance_cents": -115064}, {"name": "demo-checking", "kind": "checking", "balance_cents": 120000}, {"name": "demo-savings", "kind": "savings", "balance_cents": 1250000}, {"name": "venmo", "kind": "checking", "balance_cents": 4520}], "needs_category": [{"merchant": "CITY UTILITIES DES WEB", "n": 1, "total_cents": -8000, "example": "CITY UTILITIES DES:WEB ONLINE ID:XXXXX INDN:JANE DOE CO ID:XXXXX WEB"}, {"merchant": "MYSTERY SHOP 42", "n": 1, "total_cents": -1200, "example": "MYSTERY SHOP 42"}, {"merchant": "HOME GOODS STORE", "n": 1, "total_cents": 1000, "example": "HOME GOODS STORE"}], "category_choices": ["Auto", "Cash", "Coffee", "Dining", "Education", "Entertainment", "Fees", "Fitness", "Food delivery", "Gas", "Gifts", "Groceries", "Health", "Home", "Income", "Insurance", "Interest", "Night out", "Personal", "Pets", "Phone", "Rent", "Rideshare", "Services", "Shopping", "Subscriptions", "Tax refund", "Transfer", "Transit", "Travel", "Utilities", "Zelle received", "Zelle sent"], "insights": [{"level": "good", "title": "Savings rate 43%", "detail": "Over 3 full months you kept $5,200.57 of $12,012.34 income."}, {"level": "note", "title": "Cash covers 8.5 months of spending", "detail": "$19,345.20 in cash and savings against $2,270.59 average monthly spending."}, {"level": "note", "title": "4 recurring charges add up to $26,527.08 a year", "detail": "Largest: Rent Payment Web Id ($2,100.00), Trader Joe S ($82.10), Netflix.Com ($15.49)."}, {"level": "watch", "title": "Portfolio is outside your rebalance band", "detail": "SCHX is 54.3% vs a 40% target; SCHE is 0.0% vs a 15% target (band is +/-5 points). Your own policy decides what to do."}, {"level": "watch", "title": "Some accounts look out of date", "detail": "No new transactions from: bofa-checking (24 days), venmo (24 days)."}, {"level": "good", "title": "Net worth up $5,788.99", "detail": "From $27,205.57 on 2026-07-06 to $32,994.56 on 2026-11-03."}]}, "2026-10": {"month": "2026-10", "latest_month": "2026-10", "months_available": ["2026-07", "2026-08", "2026-09", "2026-10"], "networth": {"cash_cents": 1934520, "investments_cents": 1510000, "debt_cents": 145064, "net_worth_cents": 3299456, "investments_source": "positions", "accounts": [{"account": "bofa-checking", "kind": "checking", "balance_cents": 560000, "as_of": "2026-11-03", "counted": true}, {"account": "demo-checking", "kind": "checking", "balance_cents": 120000, "as_of": "2026-11-03", "counted": true}, {"account": "venmo", "kind": "checking", "balance_cents": 4520, "as_of": "2026-11-03", "counted": true}, {"account": "amex", "kind": "credit", "balance_cents": -30000, "as_of": "2026-11-03", "counted": true}, {"account": "chase-sapphire", "kind": "credit", "balance_cents": -115064, "as_of": "2026-11-03", "counted": true}, {"account": "demo-savings", "kind": "savings", "balance_cents": 1250000, "as_of": "2026-11-03", "counted": true}], "missing_balances": []}, "net_worth_history": [{"date": "2026-07-06", "cash_cents": 1663687, "investments_cents": 1238200, "debt_cents": 181330, "net_worth_cents": 2720557}, {"date": "2026-08-05", "cash_cents": 1750740, "investments_cents": 1306150, "debt_cents": 169724, "net_worth_cents": 2887166}, {"date": "2026-09-04", "cash_cents": 1837794, "investments_cents": 1374099, "debt_cents": 158119, "net_worth_cents": 3053774}, {"date": "2026-10-04", "cash_cents": 1924847, "investments_cents": 1442050, "debt_cents": 146514, "net_worth_cents": 3220383}, {"date": "2026-11-03", "cash_cents": 1934520, "investments_cents": 1510000, "debt_cents": 145064, "net_worth_cents": 3299456}], "cashflow": [{"month": "2026-07", "income": 400000, "spending": 227059, "net": 172941, "savings_rate": 0.4323525}, {"month": "2026-08", "income": 400000, "spending": 227059, "net": 172941, "savings_rate": 0.4323525}, {"month": "2026-09", "income": 401234, "spending": 227059, "net": 174175, "savings_rate": 0.4340983067237572}, {"month": "2026-10", "income": 801301, "spending": 259619, "net": 541682, "savings_rate": 0.6760031498775116}], "categories": [{"category": "Rent", "cents": 210000, "share": 0.7832}, {"category": "Dining", "cents": 31600, "share": 0.1179}, {"category": "Groceries", "cents": 13630, "share": 0.0508}, {"category": "Uncategorized", "cents": 8200, "share": 0.0306}, {"category": "Rideshare", "cents": 1840, "share": 0.0069}, {"category": "Subscriptions", "cents": 1549, "share": 0.0058}, {"category": "Coffee", "cents": 1300, "share": 0.0048}, {"category": "Shopping", "cents": -2500, "share": -0.0093}, {"category": "Entertainment", "cents": -6000, "share": -0.0224}], "anomalies": [["Dining", 31600, 6000], ["Uncategorized", 8200, 0], ["Groceries", 13630, 8210]], "top_merchants": [{"merchant": "RENT PAYMENT WEB ID", "cents": 210000, "count": 1}, {"merchant": "NOPA SAN FRANCISCO", "cents": 24000, "count": 1}, {"merchant": "TRADER JOE S", "cents": 8210, "count": 1}, {"merchant": "CITY UTILITIES DES WEB", "cents": 8000, "count": 1}, {"merchant": "WHOLEFDS MKT", "cents": 5420, "count": 1}, {"merchant": "PAYMENT TO ALEX KIM: DINNER", "cents": 4500, "count": 1}, {"merchant": "NOODLE BAR", "cents": 3100, "count": 1}, {"merchant": "UBER TRIP HELP.UBER.COM", "cents": 1840, "count": 1}], "recurring": [{"merchant": "RENT PAYMENT WEB ID", "cadence_days": 31, "typical_cents": 210000, "last_date": "2026-10-02", "count": 4, "annual_cents": 2520000}, {"merchant": "TRADER JOE S", "cadence_days": 31, "typical_cents": 8210, "last_date": "2026-10-12", "count": 4, "annual_cents": 98520}, {"merchant": "NETFLIX.COM", "cadence_days": 31, "typical_cents": 1549, "last_date": "2026-10-03", "count": 4, "annual_cents": 18588}, {"merchant": "BLUE BOTTLE", "cadence_days": 31, "typical_cents": 1300, "last_date": "2026-10-05", "count": 4, "annual_cents": 15600}], "portfolio": {"total_cents": 1510000, "positions": [{"symbol": "FXAIX", "description": "FIDELITY 500 INDEX FUND", "value_cents": 400000, "accounts": ["EXAMPLE 401K", "EXAMPLE INDIVIDUAL"], "quantity": 20.0, "cost_basis_cents": 380000, "unrealized_gain_cents": 20000, "unrealized_gain_pct": 5.3, "weight_pct": 26.5, "asset_class": "US large cap"}, {"symbol": "MSFT", "description": "MICROSOFT CORP", "value_cents": 400000, "accounts": ["EXAMPLE INDIVIDUAL"], "quantity": 10.0, "cost_basis_cents": 300000, "unrealized_gain_cents": 100000, "unrealized_gain_pct": 33.3, "weight_pct": 26.5, "asset_class": "Single stock"}, {"symbol": "SCHX", "description": "SCHWAB US LARGE CAP ETF", "value_cents": 250000, "accounts": ["Roth Contributory IRA ...123"], "quantity": 100.0, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 16.6, "asset_class": "US large cap"}, {"symbol": "SPAXX", "description": "HELD IN MONEY MARKET", "value_cents": 130000, "accounts": ["EXAMPLE 401K", "EXAMPLE INDIVIDUAL"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 8.6, "asset_class": "Cash"}, {"symbol": "NVDA", "description": "NVIDIA CORPORATION", "value_cents": 120000, "accounts": ["EXAMPLE INDIVIDUAL"], "quantity": 8.0, "cost_basis_cents": 160000, "unrealized_gain_cents": -40000, "unrealized_gain_pct": -25.0, "weight_pct": 7.9, "asset_class": "Single stock"}, {"symbol": "SCHF", "description": "SCHWAB INTL EQUITY ETF", "value_cents": 100000, "accounts": ["Roth Contributory IRA ...123"], "quantity": 50.0, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 6.6, "asset_class": "International developed"}, {"symbol": "SCHA", "description": "", "value_cents": 100000, "accounts": ["Example Roth IRA"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 6.6, "asset_class": "US small cap"}, {"symbol": "CASH", "description": "--", "value_cents": 10000, "accounts": ["Roth Contributory IRA ...123"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 0.7, "asset_class": "Cash"}], "by_asset_class": [{"asset_class": "US large cap", "value_cents": 650000, "weight_pct": 43.0}, {"asset_class": "Single stock", "value_cents": 520000, "weight_pct": 34.4}, {"asset_class": "Cash", "value_cents": 140000, "weight_pct": 9.3}, {"asset_class": "International developed", "value_cents": 100000, "weight_pct": 6.6}, {"asset_class": "US small cap", "value_cents": 100000, "weight_pct": 6.6}], "target_drift": [{"symbol": "SCHX", "target_pct": 40, "actual_pct": 54.3, "drift_pp": 14.3, "rebalance_cents": -66000}, {"symbol": "SCHF", "target_pct": 20, "actual_pct": 21.7, "drift_pp": 1.7, "rebalance_cents": -8000}, {"symbol": "SCHA", "target_pct": 25, "actual_pct": 21.7, "drift_pp": -3.3, "rebalance_cents": 15000}, {"symbol": "SCHE", "target_pct": 15, "actual_pct": 0.0, "drift_pp": -15.0, "rebalance_cents": 69000}], "targets_total_cents": 460000, "rebalance_band_pp": 5, "outside_band": ["SCHX", "SCHE"], "policy": "100% equity, global, small-cap and emerging-market tilts, 40+ year horizon. No leveraged ETFs, no single-stock concentration, no sector bets, no crypto in retirement accounts.", "lots": [{"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "MSFT", "value_cents": 400000, "quantity": 10.0, "cost_basis_cents": 300000, "unrealized_gain_cents": 100000}, {"account": "Roth Contributory IRA ...123", "tax_treatment": "tax-advantaged", "symbol": "SCHX", "value_cents": 250000, "quantity": 100.0, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "EXAMPLE 401K", "tax_treatment": "tax-advantaged", "symbol": "FXAIX", "value_cents": 200000, "quantity": 10.0, "cost_basis_cents": 190000, "unrealized_gain_cents": 10000}, {"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "FXAIX", "value_cents": 200000, "quantity": 10.0, "cost_basis_cents": 190000, "unrealized_gain_cents": 10000}, {"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "NVDA", "value_cents": 120000, "quantity": 8.0, "cost_basis_cents": 160000, "unrealized_gain_cents": -40000}, {"account": "Roth Contributory IRA ...123", "tax_treatment": "tax-advantaged", "symbol": "SCHF", "value_cents": 100000, "quantity": 50.0, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "Example Roth IRA", "tax_treatment": "tax-advantaged", "symbol": "SCHA", "value_cents": 100000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "EXAMPLE INDIVIDUAL", "tax_treatment": "taxable", "symbol": "SPAXX", "value_cents": 80000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "EXAMPLE 401K", "tax_treatment": "tax-advantaged", "symbol": "SPAXX", "value_cents": 50000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}, {"account": "Roth Contributory IRA ...123", "tax_treatment": "tax-advantaged", "symbol": "CASH", "value_cents": 10000, "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null}]}, "accounts": [{"name": "amex", "kind": "credit", "transactions": 5, "last_date": "2026-10-15"}, {"name": "bofa-checking", "kind": "checking", "transactions": 5, "last_date": "2026-10-10"}, {"name": "chase-sapphire", "kind": "credit", "transactions": 26, "last_date": "2026-10-25"}, {"name": "demo-checking", "kind": "checking", "transactions": 12, "last_date": "2026-10-25"}, {"name": "demo-savings", "kind": "savings", "transactions": 2, "last_date": "2026-10-31"}, {"name": "fidelity", "kind": "retirement", "transactions": 3, "last_date": "2026-10-15"}, {"name": "venmo", "kind": "checking", "transactions": 3, "last_date": "2026-10-10"}], "all_accounts": [{"name": "amex", "kind": "credit", "balance_cents": -30000}, {"name": "bofa-checking", "kind": "checking", "balance_cents": 560000}, {"name": "chase-sapphire", "kind": "credit", "balance_cents": -115064}, {"name": "demo-checking", "kind": "checking", "balance_cents": 120000}, {"name": "demo-savings", "kind": "savings", "balance_cents": 1250000}, {"name": "venmo", "kind": "checking", "balance_cents": 4520}], "needs_category": [{"merchant": "CITY UTILITIES DES WEB", "n": 1, "total_cents": -8000, "example": "CITY UTILITIES DES:WEB ONLINE ID:XXXXX INDN:JANE DOE CO ID:XXXXX WEB"}, {"merchant": "MYSTERY SHOP 42", "n": 1, "total_cents": -1200, "example": "MYSTERY SHOP 42"}, {"merchant": "HOME GOODS STORE", "n": 1, "total_cents": 1000, "example": "HOME GOODS STORE"}], "category_choices": ["Auto", "Cash", "Coffee", "Dining", "Education", "Entertainment", "Fees", "Fitness", "Food delivery", "Gas", "Gifts", "Groceries", "Health", "Home", "Income", "Insurance", "Interest", "Night out", "Personal", "Pets", "Phone", "Rent", "Rideshare", "Services", "Shopping", "Subscriptions", "Tax refund", "Transfer", "Transit", "Travel", "Utilities", "Zelle received", "Zelle sent"], "insights": [{"level": "good", "title": "Savings rate 43%", "detail": "Over 3 full months you kept $5,200.57 of $12,012.34 income."}, {"level": "note", "title": "Cash covers 8.5 months of spending", "detail": "$19,345.20 in cash and savings against $2,270.59 average monthly spending."}, {"level": "watch", "title": "Dining is running high", "detail": "$316.00 so far in 2026-10 against a usual $60.00 (median of the 3 months before)."}, {"level": "watch", "title": "Groceries is running high", "detail": "$136.30 so far in 2026-10 against a usual $82.10 (median of the 3 months before)."}, {"level": "note", "title": "4 recurring charges add up to $26,527.08 a year", "detail": "Largest: Rent Payment Web Id ($2,100.00), Trader Joe S ($82.10), Netflix.Com ($15.49)."}, {"level": "watch", "title": "Portfolio is outside your rebalance band", "detail": "SCHX is 54.3% vs a 40% target; SCHE is 0.0% vs a 15% target (band is +/-5 points). Your own policy decides what to do."}, {"level": "watch", "title": "Some accounts look out of date", "detail": "No new transactions from: bofa-checking (24 days), venmo (24 days)."}, {"level": "good", "title": "Net worth up $5,788.99", "detail": "From $27,205.57 on 2026-07-06 to $32,994.56 on 2026-11-03."}]}}, "transactions": {"2026-07|Rent": [{"id": 13, "date": "2026-07-02", "amount_cents": -210000, "description": "RENT PAYMENT WEB ID 123", "category": "Rent", "account": "demo-checking"}], "2026-07|Groceries": [{"id": 27, "date": "2026-07-12", "amount_cents": -8210, "description": "TRADER JOE S #555", "category": "Groceries", "account": "chase-sapphire"}], "2026-07|Dining": [{"id": 28, "date": "2026-07-20", "amount_cents": -6000, "description": "TST* NOPA SAN FRANCISCO", "category": "Dining", "account": "chase-sapphire"}], "2026-07|Subscriptions": [{"id": 24, "date": "2026-07-03", "amount_cents": -1549, "description": "NETFLIX.COM", "category": "Subscriptions", "account": "chase-sapphire"}], "2026-07|Coffee": [{"id": 26, "date": "2026-07-05", "amount_cents": -650, "description": "SQ *BLUE BOTTLE #123", "category": "Coffee", "account": "chase-sapphire"}, {"id": 25, "date": "2026-07-05", "amount_cents": -650, "description": "SQ *BLUE BOTTLE #123", "category": "Coffee", "account": "chase-sapphire"}], "2026-08|Rent": [{"id": 16, "date": "2026-08-02", "amount_cents": -210000, "description": "RENT PAYMENT WEB ID 123", "category": "Rent", "account": "demo-checking"}], "2026-08|Groceries": [{"id": 33, "date": "2026-08-12", "amount_cents": -8210, "description": "TRADER JOE S #555", "category": "Groceries", "account": "chase-sapphire"}], "2026-08|Dining": [{"id": 34, "date": "2026-08-20", "amount_cents": -6000, "description": "TST* NOPA SAN FRANCISCO", "category": "Dining", "account": "chase-sapphire"}], "2026-08|Subscriptions": [{"id": 30, "date": "2026-08-03", "amount_cents": -1549, "description": "NETFLIX.COM", "category": "Subscriptions", "account": "chase-sapphire"}], "2026-08|Coffee": [{"id": 32, "date": "2026-08-05", "amount_cents": -650, "description": "SQ *BLUE BOTTLE #123", "category": "Coffee", "account": "chase-sapphire"}, {"id": 31, "date": "2026-08-05", "amount_cents": -650, "description": "SQ *BLUE BOTTLE #123", "category": "Coffee", "account": "chase-sapphire"}], "2026-09|Rent": [{"id": 19, "date": "2026-09-02", "amount_cents": -210000, "description": "RENT PAYMENT WEB ID 123", "category": "Rent", "account": "demo-checking"}], "2026-09|Groceries": [{"id": 39, "date": "2026-09-12", "amount_cents": -8210, "description": "TRADER JOE S #555", "category": "Groceries", "account": "chase-sapphire"}], "2026-09|Dining": [{"id": 40, "date": "2026-09-20", "amount_cents": -6000, "description": "TST* NOPA SAN FRANCISCO", "category": "Dining", "account": "chase-sapphire"}], "2026-09|Subscriptions": [{"id": 36, "date": "2026-09-03", "amount_cents": -1549, "description": "NETFLIX.COM", "category": "Subscriptions", "account": "chase-sapphire"}], "2026-09|Coffee": [{"id": 38, "date": "2026-09-05", "amount_cents": -650, "description": "SQ *BLUE BOTTLE #123", "category": "Coffee", "account": "chase-sapphire"}, {"id": 37, "date": "2026-09-05", "amount_cents": -650, "description": "SQ *BLUE BOTTLE #123", "category": "Coffee", "account": "chase-sapphire"}], "2026-10|Rent": [{"id": 22, "date": "2026-10-02", "amount_cents": -210000, "description": "RENT PAYMENT WEB ID 123", "category": "Rent", "account": "demo-checking"}], "2026-10|Dining": [{"id": 46, "date": "2026-10-20", "amount_cents": -24000, "description": "TST* NOPA SAN FRANCISCO", "category": "Dining", "account": "chase-sapphire"}, {"id": 9, "date": "2026-10-09", "amount_cents": -3100, "description": "NOODLE BAR 0042", "category": "Dining", "account": "amex"}, {"id": 4, "date": "2026-10-03", "amount_cents": -4500, "description": "Payment to Alex Kim: dinner", "category": "Dining", "account": "venmo"}], "2026-10|Groceries": [{"id": 45, "date": "2026-10-12", "amount_cents": -8210, "description": "TRADER JOE S #555", "category": "Groceries", "account": "chase-sapphire"}, {"id": 7, "date": "2026-10-04", "amount_cents": -5420, "description": "WHOLEFDS MKT 10234", "category": "Groceries", "account": "amex"}], "2026-10|Uncategorized": [{"id": 49, "date": "2026-10-15", "amount_cents": -1200, "description": "MYSTERY SHOP 42", "category": "Uncategorized", "account": "chase-sapphire"}, {"id": 11, "date": "2026-10-15", "amount_cents": 1000, "description": "HOME GOODS STORE", "category": "Uncategorized", "account": "amex"}, {"id": 56, "date": "2026-10-10", "amount_cents": -8000, "description": "CITY UTILITIES DES:WEB ONLINE ID:XXXXX INDN:JANE DOE CO ID:XXXXX WEB", "category": "Uncategorized", "account": "bofa-checking"}, {"id": 1, "date": "2026-10-01", "amount_cents": 50000, "description": "CONTRIBUTIONS", "category": "Uncategorized", "account": "fidelity"}], "2026-10|Rideshare": [{"id": 8, "date": "2026-10-08", "amount_cents": -1840, "description": "UBER *TRIP HELP.UBER.COM", "category": "Rideshare", "account": "amex"}], "2026-10|Subscriptions": [{"id": 42, "date": "2026-10-03", "amount_cents": -1549, "description": "NETFLIX.COM", "category": "Subscriptions", "account": "chase-sapphire"}], "2026-10|Coffee": [{"id": 44, "date": "2026-10-05", "amount_cents": -650, "description": "SQ *BLUE BOTTLE #123", "category": "Coffee", "account": "chase-sapphire"}, {"id": 43, "date": "2026-10-05", "amount_cents": -650, "description": "SQ *BLUE BOTTLE #123", "category": "Coffee", "account": "chase-sapphire"}], "2026-10|Shopping": [{"id": 48, "date": "2026-10-14", "amount_cents": 2500, "description": "AMAZON MKTPL*AB12CD", "category": "Shopping", "account": "chase-sapphire"}], "2026-10|Entertainment": [{"id": 5, "date": "2026-10-09", "amount_cents": 6000, "description": "Payment from Sam Park: concert tix", "category": "Entertainment", "account": "venmo"}]}, "advice": {"live": {"as_of": "2026-11-03", "cash": {"months_of_data": 3, "avg_monthly_income_cents": 400411, "avg_monthly_spending_cents": 227059, "avg_monthly_surplus_cents": 173352, "data_quality": [], "cash_cents": 1934520, "debt_cents": 145064, "emergency_fund_target_cents": 908236, "planned_expenses_12m": [{"what": "Example: winter trip", "date": "2026-12-20", "cents": 300000}], "planned_expenses_12m_cents": 300000, "investable_cash_cents": 581220, "monthly_investable_cents": 86676}, "sleeves": {"core": 850000, "satellite": 120000, "employer": 400000, "cash": 140000, "satellite_pct": 7.9, "satellite_cap_pct": 20, "satellite_room_cents": 182000}, "equity_comp": {"grants": [{"symbol": "MSFT", "type": "RSU", "employer": true, "unvested_cents": 3000000, "note": "Example grant: replace with your vest schedule"}], "unvested_cents": 3000000, "vests_next_12m": [{"symbol": "MSFT", "date": "2027-03-15", "shares": null, "value_cents": 750000, "days_away": 132}, {"symbol": "MSFT", "date": "2027-09-15", "shares": null, "value_cents": 750000, "days_away": 316}], "employer_symbols": ["MSFT"], "employer_exposure": [{"symbol": "MSFT", "vested_cents": 400000, "unvested_cents": 3000000, "pct_of_investments_incl_unvested": 75.4}]}, "signals": [{"kind": "cash", "level": "note", "symbol": null, "title": "$5,812.20 of cash is above what you need to keep", "detail": "Cash $19,345.20 minus an emergency fund of $9,082.36 (4 months of spending) and $3,000.00 of planned expenses in the next 12 months."}, {"kind": "drift", "level": "watch", "symbol": "SCHX", "title": "SCHX is outside your rebalance band", "detail": "54.3% vs a 40% target (+14.3pp); $660.00 to sell to get back."}, {"kind": "drift", "level": "watch", "symbol": "SCHE", "title": "SCHE is outside your rebalance band", "detail": "0.0% vs a 15% target (-15.0pp); $690.00 to buy to get back."}, {"kind": "concentration", "level": "watch", "symbol": "MSFT", "title": "MSFT is 75.4% of your investments", "detail": "$4,000.00 held plus $30,000.00 unvested, over your 15% cap. Your paycheck depends on the same company."}, {"kind": "tax", "level": "note", "symbol": "MSFT", "title": "MSFT has a 33% gain in a taxable account", "detail": "$1,000.00 unrealized in EXAMPLE INDIVIDUAL. Selling realizes it; under one year it is taxed as income."}, {"kind": "trend", "level": "watch", "symbol": "SCHA", "title": "SCHA is in a downtrend, -31.9% from its 52-week high", "detail": "Below its 50- and 200-day averages (price 26.0, 200-day 31.87)."}], "rules": {"risk_tolerance": "very high", "horizon_years": 40, "satellite_max_pct": 20, "single_stock_max_pct": 10, "employer_stock_max_pct": 15, "emergency_fund_months": 4, "invest_share_of_surplus": 0.5, "min_trade": 100, "long_term_only": true, "avoid_loss_sales": true, "min_hold_days": 366, "max_suggestions": 4}, "positions": [{"symbol": "FXAIX", "description": "FIDELITY 500 INDEX FUND", "value_cents": 400000, "accounts": ["EXAMPLE 401K", "EXAMPLE INDIVIDUAL"], "quantity": 20.0, "cost_basis_cents": 380000, "unrealized_gain_cents": 20000, "unrealized_gain_pct": 5.3, "weight_pct": 26.5, "asset_class": "US large cap", "sleeve": "core"}, {"symbol": "MSFT", "description": "MICROSOFT CORP", "value_cents": 400000, "accounts": ["EXAMPLE INDIVIDUAL"], "quantity": 10.0, "cost_basis_cents": 300000, "unrealized_gain_cents": 100000, "unrealized_gain_pct": 33.3, "weight_pct": 26.5, "asset_class": "Single stock", "sleeve": "employer"}, {"symbol": "SCHX", "description": "SCHWAB US LARGE CAP ETF", "value_cents": 250000, "accounts": ["Roth Contributory IRA ...123"], "quantity": 100.0, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 16.6, "asset_class": "US large cap", "sleeve": "core"}, {"symbol": "SPAXX", "description": "HELD IN MONEY MARKET", "value_cents": 130000, "accounts": ["EXAMPLE 401K", "EXAMPLE INDIVIDUAL"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 8.6, "asset_class": "Cash", "sleeve": "cash"}, {"symbol": "NVDA", "description": "NVIDIA CORPORATION", "value_cents": 120000, "accounts": ["EXAMPLE INDIVIDUAL"], "quantity": 8.0, "cost_basis_cents": 160000, "unrealized_gain_cents": -40000, "unrealized_gain_pct": -25.0, "weight_pct": 7.9, "asset_class": "Single stock", "sleeve": "satellite"}, {"symbol": "SCHF", "description": "SCHWAB INTL EQUITY ETF", "value_cents": 100000, "accounts": ["Roth Contributory IRA ...123"], "quantity": 50.0, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 6.6, "asset_class": "International developed", "sleeve": "core"}, {"symbol": "SCHA", "description": "", "value_cents": 100000, "accounts": ["Example Roth IRA"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 6.6, "asset_class": "US small cap", "sleeve": "core"}, {"symbol": "CASH", "description": "--", "value_cents": 10000, "accounts": ["Roth Contributory IRA ...123"], "quantity": null, "cost_basis_cents": null, "unrealized_gain_cents": null, "unrealized_gain_pct": null, "weight_pct": 0.7, "asset_class": "Cash", "sleeve": "cash"}], "total_cents": 1510000, "market": {"held": {"FXAIX": {"as_of": "2026-11-03", "price": 200.0, "return_1m_pct": 3.5, "return_3m_pct": 2.4, "return_6m_pct": -10.3, "return_1y_pct": 6.9, "return_ytd_pct": 0.2, "sma50": 198.38, "sma200": 207.92, "vs_sma200_pct": -3.8, "high_52w": 227.29, "low_52w": 182.95, "from_52w_high_pct": -12.0, "volatility_1y_pct": 24.3, "max_drawdown_1y_pct": -19.5, "trend": "mixed", "source": "synthetic demo prices", "vs_spy_3m_pp": 2.5}, "MSFT": {"as_of": "2026-11-03", "price": 400.0, "return_1m_pct": 0.9, "return_3m_pct": 16.2, "return_6m_pct": 16.6, "return_1y_pct": 60.0, "return_ytd_pct": 38.5, "sma50": 386.33, "sma200": 341.74, "vs_sma200_pct": 17.0, "high_52w": 413.21, "low_52w": 253.44, "from_52w_high_pct": -3.2, "volatility_1y_pct": 25.3, "max_drawdown_1y_pct": -19.7, "trend": "uptrend", "source": "synthetic demo prices", "vs_spy_3m_pp": 16.3}, "SCHX": {"as_of": "2026-11-03", "price": 25.0, "return_1m_pct": 2.6, "return_3m_pct": 25.3, "return_6m_pct": 11.8, "return_1y_pct": 44.4, "return_ytd_pct": 33.3, "sma50": 23.97, "sma200": 21.29, "vs_sma200_pct": 17.4, "high_52w": 25.37, "low_52w": 17.01, "from_52w_high_pct": -1.5, "volatility_1y_pct": 23.9, "max_drawdown_1y_pct": -20.0, "trend": "uptrend", "source": "synthetic demo prices", "vs_spy_3m_pp": 25.4}, "NVDA": {"as_of": "2026-11-03", "price": 150.0, "return_1m_pct": 11.6, "return_3m_pct": 4.5, "return_6m_pct": 8.5, "return_1y_pct": 22.4, "return_ytd_pct": 45.3, "sma50": 140.14, "sma200": 137.2, "vs_sma200_pct": 9.3, "high_52w": 152.78, "low_52w": 103.25, "from_52w_high_pct": -1.8, "volatility_1y_pct": 22.8, "max_drawdown_1y_pct": -15.5, "trend": "uptrend", "source": "synthetic demo prices", "vs_spy_3m_pp": 4.6}, "SCHF": {"as_of": "2026-11-03", "price": 20.0, "return_1m_pct": -10.3, "return_3m_pct": -12.7, "return_6m_pct": -13.5, "return_1y_pct": -20.1, "return_ytd_pct": -2.1, "sma50": 21.35, "sma200": 22.17, "vs_sma200_pct": -9.8, "high_52w": 24.81, "low_52w": 19.5, "from_52w_high_pct": -19.4, "volatility_1y_pct": 25.0, "max_drawdown_1y_pct": -21.4, "trend": "downtrend", "source": "synthetic demo prices", "vs_spy_3m_pp": -12.6}, "SCHA": {"as_of": "2026-11-03", "price": 26.0, "return_1m_pct": -2.0, "return_3m_pct": -13.6, "return_6m_pct": -21.8, "return_1y_pct": -18.4, "return_ytd_pct": -27.5, "sma50": 27.44, "sma200": 31.87, "vs_sma200_pct": -18.4, "high_52w": 38.18, "low_52w": 25.1, "from_52w_high_pct": -31.9, "volatility_1y_pct": 23.5, "max_drawdown_1y_pct": -34.3, "trend": "downtrend", "source": "synthetic demo prices", "vs_spy_3m_pp": -13.5}}, "watchlist": {"SMH": {"as_of": "2026-11-03", "price": 250.0, "return_1m_pct": 3.7, "return_3m_pct": -12.8, "return_6m_pct": -15.4, "return_1y_pct": -8.7, "return_ytd_pct": -16.2, "sma50": 243.99, "sma200": 279.43, "vs_sma200_pct": -10.5, "high_52w": 314.45, "low_52w": 232.0, "from_52w_high_pct": -20.5, "volatility_1y_pct": 22.4, "max_drawdown_1y_pct": -26.2, "trend": "mixed", "source": "synthetic demo prices", "vs_spy_3m_pp": -12.7}, "ITA": {"as_of": "2026-11-03", "price": 150.0, "return_1m_pct": -2.3, "return_3m_pct": 0.3, "return_6m_pct": -1.9, "return_1y_pct": -26.4, "return_ytd_pct": -13.2, "sma50": 154.35, "sma200": 154.32, "vs_sma200_pct": -2.8, "high_52w": 199.92, "low_52w": 132.46, "from_52w_high_pct": -25.0, "volatility_1y_pct": 22.8, "max_drawdown_1y_pct": -33.7, "trend": "mixed", "source": "synthetic demo prices", "vs_spy_3m_pp": 0.4}, "XLE": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": 6.2, "return_3m_pct": 14.2, "return_6m_pct": 10.5, "return_1y_pct": 31.9, "return_ytd_pct": 21.5, "sma50": 95.5, "sma200": 87.34, "vs_sma200_pct": 14.5, "high_52w": 101.12, "low_52w": 73.01, "from_52w_high_pct": -1.1, "volatility_1y_pct": 25.1, "max_drawdown_1y_pct": -14.1, "trend": "uptrend", "source": "synthetic demo prices", "vs_spy_3m_pp": 14.3}, "SCHE": {"as_of": "2026-11-03", "price": 30.0, "return_1m_pct": -2.1, "return_3m_pct": 6.4, "return_6m_pct": 19.5, "return_1y_pct": 47.7, "return_ytd_pct": 43.2, "sma50": 30.32, "sma200": 26.88, "vs_sma200_pct": 11.6, "high_52w": 31.85, "low_52w": 20.03, "from_52w_high_pct": -5.8, "volatility_1y_pct": 21.7, "max_drawdown_1y_pct": -8.8, "trend": "mixed", "source": "synthetic demo prices", "vs_spy_3m_pp": 6.5}}, "sectors": {"XLK": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": 7.1, "return_3m_pct": 2.7, "return_6m_pct": 10.0, "return_1y_pct": 13.9, "return_ytd_pct": 6.8, "sma50": 97.28, "sma200": 95.29, "vs_sma200_pct": 4.9, "high_52w": 103.62, "low_52w": 84.65, "from_52w_high_pct": -3.5, "volatility_1y_pct": 24.0, "max_drawdown_1y_pct": -15.6, "trend": "uptrend", "source": "synthetic demo prices", "name": "Technology", "vs_spy_3m_pp": 2.8}, "SMH": {"as_of": "2026-11-03", "price": 250.0, "return_1m_pct": 3.7, "return_3m_pct": -12.8, "return_6m_pct": -15.4, "return_1y_pct": -8.7, "return_ytd_pct": -16.2, "sma50": 243.99, "sma200": 279.43, "vs_sma200_pct": -10.5, "high_52w": 314.45, "low_52w": 232.0, "from_52w_high_pct": -20.5, "volatility_1y_pct": 22.4, "max_drawdown_1y_pct": -26.2, "trend": "mixed", "source": "synthetic demo prices", "name": "Semiconductors", "vs_spy_3m_pp": -12.7}, "XLC": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": -16.7, "return_3m_pct": -29.0, "return_6m_pct": -17.6, "return_1y_pct": -0.5, "return_ytd_pct": -6.7, "sma50": 123.56, "sma200": 123.61, "vs_sma200_pct": -19.1, "high_52w": 151.0, "low_52w": 100.0, "from_52w_high_pct": -33.8, "volatility_1y_pct": 23.9, "max_drawdown_1y_pct": -33.8, "trend": "downtrend", "source": "synthetic demo prices", "name": "Communication services", "vs_spy_3m_pp": -28.9}, "XLY": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": 5.0, "return_3m_pct": -0.1, "return_6m_pct": 14.2, "return_1y_pct": 57.3, "return_ytd_pct": 35.6, "sma50": 98.0, "sma200": 89.12, "vs_sma200_pct": 12.2, "high_52w": 103.75, "low_52w": 61.37, "from_52w_high_pct": -3.6, "volatility_1y_pct": 22.3, "max_drawdown_1y_pct": -10.1, "trend": "uptrend", "source": "synthetic demo prices", "name": "Consumer discretionary", "vs_spy_3m_pp": 0.0}, "XLP": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": -13.9, "return_3m_pct": -5.3, "return_6m_pct": -25.4, "return_1y_pct": 6.3, "return_ytd_pct": 4.8, "sma50": 109.51, "sma200": 115.14, "vs_sma200_pct": -13.1, "high_52w": 133.97, "low_52w": 92.48, "from_52w_high_pct": -25.4, "volatility_1y_pct": 24.8, "max_drawdown_1y_pct": -25.6, "trend": "downtrend", "source": "synthetic demo prices", "name": "Consumer staples", "vs_spy_3m_pp": -5.2}, "XLE": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": 6.2, "return_3m_pct": 14.2, "return_6m_pct": 10.5, "return_1y_pct": 31.9, "return_ytd_pct": 21.5, "sma50": 95.5, "sma200": 87.34, "vs_sma200_pct": 14.5, "high_52w": 101.12, "low_52w": 73.01, "from_52w_high_pct": -1.1, "volatility_1y_pct": 25.1, "max_drawdown_1y_pct": -14.1, "trend": "uptrend", "source": "synthetic demo prices", "name": "Energy", "vs_spy_3m_pp": 14.3}, "XLF": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": 2.5, "return_3m_pct": 16.1, "return_6m_pct": 1.5, "return_1y_pct": 4.8, "return_ytd_pct": 6.1, "sma50": 95.14, "sma200": 92.98, "vs_sma200_pct": 7.6, "high_52w": 104.51, "low_52w": 80.78, "from_52w_high_pct": -4.3, "volatility_1y_pct": 23.9, "max_drawdown_1y_pct": -22.0, "trend": "uptrend", "source": "synthetic demo prices", "name": "Financials", "vs_spy_3m_pp": 16.2}, "XLV": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": -4.6, "return_3m_pct": -1.2, "return_6m_pct": -4.9, "return_1y_pct": 2.4, "return_ytd_pct": -6.0, "sma50": 101.63, "sma200": 103.58, "vs_sma200_pct": -3.5, "high_52w": 111.15, "low_52w": 95.01, "from_52w_high_pct": -10.0, "volatility_1y_pct": 22.0, "max_drawdown_1y_pct": -14.5, "trend": "downtrend", "source": "synthetic demo prices", "name": "Health care", "vs_spy_3m_pp": -1.1}, "XLI": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": 4.0, "return_3m_pct": 4.7, "return_6m_pct": -5.0, "return_1y_pct": 17.0, "return_ytd_pct": 3.7, "sma50": 96.62, "sma200": 102.8, "vs_sma200_pct": -2.7, "high_52w": 118.92, "low_52w": 88.34, "from_52w_high_pct": -15.9, "volatility_1y_pct": 24.3, "max_drawdown_1y_pct": -24.9, "trend": "mixed", "source": "synthetic demo prices", "name": "Industrials", "vs_spy_3m_pp": 4.8}, "ITA": {"as_of": "2026-11-03", "price": 150.0, "return_1m_pct": -2.3, "return_3m_pct": 0.3, "return_6m_pct": -1.9, "return_1y_pct": -26.4, "return_ytd_pct": -13.2, "sma50": 154.35, "sma200": 154.32, "vs_sma200_pct": -2.8, "high_52w": 199.92, "low_52w": 132.46, "from_52w_high_pct": -25.0, "volatility_1y_pct": 22.8, "max_drawdown_1y_pct": -33.7, "trend": "mixed", "source": "synthetic demo prices", "name": "Aerospace and defense", "vs_spy_3m_pp": 0.4}, "XLB": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": -1.6, "return_3m_pct": 6.8, "return_6m_pct": 10.3, "return_1y_pct": 6.9, "return_ytd_pct": 2.2, "sma50": 100.36, "sma200": 94.37, "vs_sma200_pct": 6.0, "high_52w": 106.44, "low_52w": 82.72, "from_52w_high_pct": -6.1, "volatility_1y_pct": 23.2, "max_drawdown_1y_pct": -18.5, "trend": "mixed", "source": "synthetic demo prices", "name": "Materials", "vs_spy_3m_pp": 6.9}, "XLRE": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": 0.6, "return_3m_pct": -3.6, "return_6m_pct": 0.0, "return_1y_pct": 22.7, "return_ytd_pct": 25.0, "sma50": 102.92, "sma200": 99.46, "vs_sma200_pct": 0.5, "high_52w": 109.02, "low_52w": 79.16, "from_52w_high_pct": -8.3, "volatility_1y_pct": 23.3, "max_drawdown_1y_pct": -10.4, "trend": "mixed", "source": "synthetic demo prices", "name": "Real estate", "vs_spy_3m_pp": -3.5}, "XLU": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": 12.6, "return_3m_pct": 8.0, "return_6m_pct": 3.3, "return_1y_pct": -8.1, "return_ytd_pct": 1.1, "sma50": 95.83, "sma200": 96.56, "vs_sma200_pct": 3.6, "high_52w": 111.87, "low_52w": 88.82, "from_52w_high_pct": -10.6, "volatility_1y_pct": 24.5, "max_drawdown_1y_pct": -20.6, "trend": "mixed", "source": "synthetic demo prices", "name": "Utilities", "vs_spy_3m_pp": 8.1}}, "benchmarks": {"SPY": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": 1.0, "return_3m_pct": -0.1, "return_6m_pct": 8.5, "return_1y_pct": 2.3, "return_ytd_pct": -0.2, "sma50": 100.45, "sma200": 95.74, "vs_sma200_pct": 4.4, "high_52w": 103.99, "low_52w": 84.11, "from_52w_high_pct": -3.8, "volatility_1y_pct": 23.7, "max_drawdown_1y_pct": -18.9, "trend": "mixed", "source": "synthetic demo prices", "name": "S&P 500"}, "QQQ": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": -5.2, "return_3m_pct": 12.7, "return_6m_pct": 9.2, "return_1y_pct": 18.6, "return_ytd_pct": 11.2, "sma50": 102.51, "sma200": 94.23, "vs_sma200_pct": 6.1, "high_52w": 110.67, "low_52w": 80.29, "from_52w_high_pct": -9.6, "volatility_1y_pct": 23.4, "max_drawdown_1y_pct": -12.7, "trend": "mixed", "source": "synthetic demo prices", "name": "Nasdaq 100"}, "IWM": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": -10.7, "return_3m_pct": -13.2, "return_6m_pct": -4.7, "return_1y_pct": 27.1, "return_ytd_pct": 17.5, "sma50": 106.53, "sma200": 102.99, "vs_sma200_pct": -2.9, "high_52w": 120.75, "low_52w": 77.52, "from_52w_high_pct": -17.2, "volatility_1y_pct": 23.5, "max_drawdown_1y_pct": -17.3, "trend": "mixed", "source": "synthetic demo prices", "name": "US small caps"}, "EFA": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": -6.1, "return_3m_pct": -16.2, "return_6m_pct": -10.7, "return_1y_pct": -5.3, "return_ytd_pct": -20.6, "sma50": 108.33, "sma200": 113.76, "vs_sma200_pct": -12.1, "high_52w": 129.72, "low_52w": 99.05, "from_52w_high_pct": -22.9, "volatility_1y_pct": 23.1, "max_drawdown_1y_pct": -23.6, "trend": "downtrend", "source": "synthetic demo prices", "name": "Intl developed"}, "EEM": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": -1.9, "return_3m_pct": -6.7, "return_6m_pct": -17.3, "return_1y_pct": 8.4, "return_ytd_pct": 5.4, "sma50": 99.8, "sma200": 109.67, "vs_sma200_pct": -8.8, "high_52w": 125.39, "low_52w": 88.82, "from_52w_high_pct": -20.2, "volatility_1y_pct": 25.7, "max_drawdown_1y_pct": -26.3, "trend": "mixed", "source": "synthetic demo prices", "name": "Emerging markets"}, "TLT": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": -3.9, "return_3m_pct": -5.3, "return_6m_pct": -2.0, "return_1y_pct": -26.8, "return_ytd_pct": -21.3, "sma50": 103.04, "sma200": 104.0, "vs_sma200_pct": -3.8, "high_52w": 145.64, "low_52w": 94.52, "from_52w_high_pct": -31.3, "volatility_1y_pct": 24.0, "max_drawdown_1y_pct": -35.1, "trend": "downtrend", "source": "synthetic demo prices", "name": "Long Treasuries"}, "GLD": {"as_of": "2026-11-03", "price": 100.0, "return_1m_pct": -1.0, "return_3m_pct": 1.6, "return_6m_pct": 8.8, "return_1y_pct": 28.2, "return_ytd_pct": 30.2, "sma50": 99.14, "sma200": 93.93, "vs_sma200_pct": 6.5, "high_52w": 106.01, "low_52w": 74.32, "from_52w_high_pct": -5.7, "volatility_1y_pct": 23.1, "max_drawdown_1y_pct": -13.6, "trend": "uptrend", "source": "synthetic demo prices", "name": "Gold"}}}, "market_errors": {}}, "error": null, "job": {"running": false, "started": null, "error": null}, "steps": {"notes": "ok", "headline": "Sample: move $2,000 of MSFT into your Roth this week; it is most of what you own once unvested RSUs count.", "open": [{"key": "sell:MSFT:EXAMPLE INDIVIDUAL:2026-11", "title": "Sell $2,000 of MSFT in EXAMPLE INDIVIDUAL", "action": "sell", "symbol": "MSFT", "amount_usd": 2000.0, "when": "Split over the next 2 months; then sell each vest as it lands", "why": "MSFT is the biggest holding and your paycheck depends on the same company.", "confidence": "high", "checks": [{"level": "warn", "text": "Selling in a taxable account realizes the gain; check the holding period first (under a year is taxed as income)."}], "warnings": 1, "reasoning": ["Your paycheck and your biggest holding depend on the same company.", "The next vest adds more of it automatically."], "risks": ["It keeps outperforming and you miss some upside."], "sources": [], "trigger": "", "policy_note": "Your policy says no single-stock concentration.", "score": 100, "priority": 1, "status": "open"}, {"key": "buy:SCHE:Roth Contributory IRA:2026-11", "title": "Buy $690 of SCHE in Roth Contributory IRA", "action": "buy", "symbol": "SCHE", "amount_usd": 690.0, "when": "Now, inside the Roth (no tax)", "why": "Closes your emerging-markets target gap.", "confidence": "high", "checks": [], "warnings": 0, "reasoning": ["SCHE is 0% against a 15% target."], "risks": ["Emerging-market currencies weaken."], "sources": [], "trigger": "", "policy_note": "", "score": 27, "priority": 2, "status": "open"}, {"key": "buy:SMH::2026-11", "title": "Buy $1,200 of SMH", "action": "buy", "symbol": "SMH", "amount_usd": 1200.0, "when": "Spread over 3 months", "why": "Satellite exposure to chips through a diversified ETF.", "confidence": "medium", "checks": [], "warnings": 0, "reasoning": ["AI capex is an earnings tailwind."], "risks": ["Tariffs on chips."], "sources": ["https://example.com/capex"], "trigger": "Add more if it closes back above its 200-day average", "policy_note": "", "score": 22, "priority": 3, "status": "open"}], "done": [], "held_back": [], "chores": [], "advice_date": "2026-11-03"}, "latest": {"generated_at": "2026-11-03T09:00:00", "web": false, "advice": {"disclaimer": "Informational only, not financial advice. Ideas to research, not orders. Check them against your own situation, and consider a fee-only fiduciary adviser for big moves.", "market_view": {"summary": "Sample text for the demo. A real run reads current news and sources every claim; this one is canned.", "points": [{"text": "Example point: the Fed held rates at its last meeting", "source": "https://www.federalreserve.gov/newsevents/pressreleases.htm"}]}, "themes": [{"name": "AI infrastructure spending", "stance": "tailwind", "why": "Example: hyperscaler capex guidance keeps rising.", "sources": ["https://example.com/capex"], "affects": ["MSFT", "NVDA", "SMH"]}, {"name": "Tariffs on semiconductors", "stance": "watch", "why": "Example: proposed tariffs could hit chip supply chains.", "sources": ["https://example.com/tariffs"], "affects": ["NVDA", "SMH"]}], "headline": "Sample: move $2,000 of MSFT into your Roth this week; it is most of what you own once unvested RSUs count.", "suggestions": [{"action": "sell", "symbol": "MSFT", "account": "EXAMPLE INDIVIDUAL", "amount_usd": 2000.0, "sleeve": "employer", "timing": "Split over the next 2 months; then sell each vest as it lands", "trigger": "", "confidence": "high", "thesis": "MSFT is the biggest holding and your paycheck depends on the same company.", "reasoning": ["Your paycheck and your biggest holding depend on the same company.", "The next vest adds more of it automatically."], "risks": ["It keeps outperforming and you miss some upside."], "sources": [], "policy_note": "Your policy says no single-stock concentration.", "priority": 1, "checks": [{"level": "warn", "text": "Selling in a taxable account realizes the gain; check the holding period first (under a year is taxed as income)."}]}, {"action": "buy", "symbol": "SCHE", "account": "Roth Contributory IRA", "amount_usd": 690.0, "sleeve": "core", "timing": "Now, inside the Roth (no tax)", "trigger": "", "confidence": "high", "thesis": "Closes your emerging-markets target gap.", "reasoning": ["SCHE is 0% against a 15% target."], "risks": ["Emerging-market currencies weaken."], "sources": [], "policy_note": "", "priority": 2, "checks": []}, {"action": "buy", "symbol": "SMH", "account": "", "amount_usd": 1200.0, "sleeve": "satellite", "timing": "Spread over 3 months", "trigger": "Add more if it closes back above its 200-day average", "confidence": "medium", "thesis": "Satellite exposure to chips through a diversified ETF.", "reasoning": ["AI capex is an earnings tailwind."], "risks": ["Tariffs on chips."], "sources": ["https://example.com/capex"], "policy_note": "", "priority": 3, "checks": []}], "not_doing": ["Selling NVDA at a loss: your rules wait for a recovery. See the outlook above."], "recovery_outlook": [{"symbol": "NVDA", "outlook": "possible", "why": "Example: below your cost, but the AI spending cycle is intact. Rate worries are the main drag.", "watch": "Next earnings date, and whether it holds its 200-day average.", "sources": ["https://example.com/nvda"]}], "funding": {"buys_cents": 189000, "sells_cents": 200000, "available_cents": 1041248, "fits": true}}}}};
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
+  const CHAT = "This is a demo with fake data, so there is no live chat here. In the real app, this answers from your own numbers: " +
+    "your cash flow, your holdings and your notes in data/me.md. Run it on your computer to try it.";
+  window.fetch = async (path, opts = {}) => {
+    const url = new URL(path, "http://demo.invalid");
+    const method = (opts.method || "GET").toUpperCase();
+    const body = opts.body ? JSON.parse(opts.body) : {};
+    await sleep(60);
+    if (method === "GET") {
+      if (url.pathname === "/api/summary") return json(DATA.summaries[url.searchParams.get("month") || DATA.default_month] || DATA.summaries[DATA.default_month]);
+      if (url.pathname === "/api/transactions") return json(DATA.transactions[url.searchParams.get("month") + "|" + url.searchParams.get("category")] || []);
+      if (url.pathname === "/api/advice") return json(DATA.advice);
+      return json({ error: "not in the demo" }, 404);
+    }
+    if (url.pathname === "/api/step") {
+      const st = DATA.advice.steps, i = st.open.findIndex(s => s.key === body.key);
+      if (i >= 0) { const [s] = st.open.splice(i, 1); (body.status === "done" || body.status === "dismissed") && st.done.push({ ...s, status: body.status, reason: body.reason || "" }); }
+      return json({ ok: true });
+    }
+    if (url.pathname === "/api/chat") return json({ reply: CHAT, session_id: "demo" });
+    return json({ error: "This is a demo with fake data. Run the app on your computer to do this." }, 400);
+  };
+})();
+</script>
+<script>
+"use strict";
+const TOKEN = "demo";
+const state = { tab: "home", s: null, kpi: null, month: null, category: null, tables: {}, session: null, busy: false };
+
+/* ---------- helpers ---------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+  }
+  for (const kid of kids) if (kid != null) n.append(kid);
+  return n;
+}
+const NS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs, ...kids) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+  for (const kid of kids) if (kid != null) n.append(kid);
+  return n;
+}
+const ICONS = {
+  up: "M12 19V5M5 12l7-7 7 7", down: "M12 5v14M5 12l7 7 7-7", check: "M5 12.5l4.5 4.5L19 7",
+  alert: "M12 3l9.5 17h-19zM12 10v4M12 17.5v.01", info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8v.01",
+  chevDown: "M6 9l6 6 6-6", chevUp: "M6 15l6-6 6 6", minus: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12h8",
+  x: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9l6 6M15 9l-6 6",
+};
+function ico(name, size = 14) {
+  return sv("svg", { class: "ico-i", viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: "currentColor",
+    "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }, sv("path", { d: ICONS[name] }));
+}
+const LEVEL_ICON = { watch: "alert", good: "check", note: "info" };
+const titleCase = t => t.toLowerCase().replace(/(^|[\s/&-])(\S)/g, (m, a, c) => a + c.toUpperCase());
+const cadence = d => d <= 8 ? "Weekly" : d >= 13 && d <= 16 ? "Every 2 weeks" : d >= 27 && d <= 35 ? "Monthly"
+  : d >= 85 && d <= 95 ? "Quarterly" : d >= 355 && d <= 375 ? "Yearly" : `Every ~${d} days`;
+const f2 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const f0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const fc = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
+const usd = c => f2.format(c / 100), usd0 = c => f0.format(c / 100);
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const monthName = m => { const [y, mo] = m.split("-"); return `${["January","February","March","April","May","June","July","August","September","October","November","December"][+mo - 1]} ${y}`; };
+const dayLabel = d => { const dt = new Date(d + "T00:00:00"); return `${MON[dt.getMonth()]} ${dt.getDate()}`; };
+const pct = x => `${Math.round(x * 100)}%`;
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "X-Token": TOKEN, "Content-Type": "application/json", ...(opts.headers || {}) } });
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* non-JSON error */ }
+  if (!res.ok) throw new Error((data && data.error) || `Request failed (${res.status})`);
+  return data;
+}
+
+function niceTicks(min, max, n = 4) {
+  if (min === max) { min -= 1; max += 1; }
+  const raw = (max - min) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), norm = raw / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step, out = [];
+  for (let v = lo; v <= hi + step / 1e6; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+function topRounded(x, y, w, h, r) {  // bar anchored at the baseline (y + h), 4px-rounded data end
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h} V${y + r} a${r},${r} 0 0 1 ${r},${-r} h${w - 2 * r} a${r},${r} 0 0 1 ${r},${r} V${y + h} Z`;
+}
+
+function tooltip(host) {
+  const tip = el("div", { class: "tip", role: "status" });
+  host.append(tip);
+  return {
+    show(html, x, y) {
+      tip.replaceChildren(...html); tip.style.display = "block";
+      const w = tip.offsetWidth, hw = host.clientWidth;
+      tip.style.left = Math.max(0, Math.min(x + 14, hw - w)) + "px"; tip.style.top = Math.max(0, y - 10) + "px";
+    },
+    hide() { tip.style.display = "none"; },
+  };
+}
+function tipRow(label, value, color) {
+  return el("div", { class: "r" },
+    el("span", {}, color ? el("span", { class: "k", style: `background:${color}` }) : null, label),
+    el("b", { text: value }));
+}
+function dataTable(cols, rows) {
+  return el("div", { class: "tablewrap" }, el("table", {},
+    el("thead", {}, el("tr", {}, ...cols.map((c, i) => el("th", { class: i ? "num" : "", text: c })))),
+    el("tbody", {}, ...rows.map(r => el("tr", {}, ...r.map((c, i) => el("td", { class: i ? "num" : "", text: c })))))));
+}
+
+/* ---------- charts ---------- */
+function lineChart(host, pts, aria) {
+  host.replaceChildren();
+  const W = Math.max(300, host.clientWidth), H = 240, m = { l: 62, r: 16, t: 12, b: 28 };
+  const ys = pts.map(p => p.y);
+  const ticks = niceTicks(Math.min(...ys), Math.max(...ys), 4);
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  const X = t => m.l + (t1 === t0 ? .5 : (t - t0) / (t1 - t0)) * (W - m.l - m.r);
+  const Y = v => m.t + (1 - (v - y0) / (y1 - y0)) * (H - m.t - m.b);
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": aria, tabindex: "0" });
+  ticks.forEach(v => {
+    svg.append(sv("line", { class: v === y0 ? "axisline" : "gridline", x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }));
+    svg.append(sv("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end" }, document.createTextNode(fc.format(v))));
+  });
+  [0, Math.floor((pts.length - 1) / 2), pts.length - 1].filter((v, i, a) => a.indexOf(v) === i).forEach((i, k, a) => {
+    svg.append(sv("text", { x: X(pts[i].t), y: H - 8, "text-anchor": k === 0 ? "start" : k === a.length - 1 ? "end" : "middle" },
+      document.createTextNode(dayLabel(pts[i].date))));
+  });
+  svg.append(sv("path", { d: pts.map((p, i) => `${i ? "L" : "M"}${X(p.t)},${Y(p.y)}`).join(" "), fill: "none",
+    stroke: "var(--s1)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  const last = pts[pts.length - 1];
+  svg.append(sv("circle", { cx: X(last.t), cy: Y(last.y), r: 4, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2 }));
+  const cross = sv("line", { y1: m.t, y2: H - m.b, stroke: "var(--axis)", "stroke-width": 1, style: "display:none" });
+  const dot = sv("circle", { r: 4, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2, style: "display:none" });
+  svg.append(cross, dot);
+  host.append(svg);
+  const tip = tooltip(host);
+  function at(i) {
+    const p = pts[i], x = X(p.t);
+    cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.style.display = "";
+    dot.setAttribute("cx", x); dot.setAttribute("cy", Y(p.y)); dot.style.display = "";
+    tip.show([el("div", { class: "t", text: dayLabel(p.date) }), tipRow("Net worth", usd0(p.y * 100), "var(--s1)"),
+      ...(p.extra || [])], x, Y(p.y));
+    svg.dataset.i = i;
+  }
+  const clear = () => { cross.style.display = "none"; dot.style.display = "none"; tip.hide(); };
+  svg.addEventListener("pointermove", e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * (W / r.width);
+    let best = 0; pts.forEach((p, i) => { if (Math.abs(X(p.t) - x) < Math.abs(X(pts[best].t) - x)) best = i; }); at(best);
+  });
+  svg.addEventListener("pointerleave", clear);
+  svg.addEventListener("blur", clear);
+  svg.addEventListener("keydown", e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const i = Math.max(0, Math.min(pts.length - 1, (+svg.dataset.i >= 0 ? +svg.dataset.i : pts.length - 1) + (e.key === "ArrowRight" ? 1 : -1)));
+    at(i);
+  });
+}
+
+function barChart(host, months, aria) {
+  host.replaceChildren();
+  const W = Math.max(300, host.clientWidth), H = 240, m = { l: 62, r: 10, t: 12, b: 28 };
+  const maxV = Math.max(1, ...months.flatMap(f => [f.income, f.spending])) / 100;
+  const ticks = niceTicks(0, maxV, 4), top = ticks[ticks.length - 1];
+  const Y = v => m.t + (1 - v / top) * (H - m.t - m.b), base = Y(0);
+  const band = (W - m.l - m.r) / months.length, bw = Math.max(4, Math.min(22, band * .34));
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": aria });
+  ticks.forEach(v => {
+    svg.append(sv("line", { class: v === 0 ? "axisline" : "gridline", x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }));
+    svg.append(sv("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end" }, document.createTextNode(fc.format(v))));
+  });
+  const tip = tooltip(host);
+  months.forEach((f, i) => {
+    const cx = m.l + band * i + band / 2;
+    const bars = [[f.income, "var(--s1)", cx - bw - 1], [f.spending, "var(--s2)", cx + 1]].map(([v, color, x]) => {
+      const h = Math.max(0, base - Y(Math.max(0, v) / 100));
+      return h > 0 ? sv("path", { d: topRounded(x, base - h, bw, h, 4), fill: color }) : null;
+    });
+    const g = sv("g", {}, ...bars);
+    svg.append(g);
+    if (months.length <= 8 || i % 2 === months.length % 2 || band >= 34)
+      svg.append(sv("text", { x: cx, y: H - 8, "text-anchor": "middle" }, document.createTextNode(MON[+f.month.slice(5) - 1])));
+    const hit = sv("rect", { x: m.l + band * i, y: m.t, width: band, height: H - m.t - m.b, fill: "transparent", tabindex: "0",
+      "aria-label": `${monthName(f.month)}: income ${usd0(f.income)}, spending ${usd0(f.spending)}` });
+    const show = () => {
+      g.style.opacity = ".78";
+      tip.show([el("div", { class: "t", text: monthName(f.month) }), tipRow("Income", usd0(f.income), "var(--s1)"),
+        tipRow("Spending", usd0(f.spending), "var(--s2)"), tipRow("Kept", usd0(f.net)),
+        ...(f.savings_rate != null ? [tipRow("Savings rate", pct(f.savings_rate))] : [])], cx, Y(Math.max(f.income, f.spending) / 100));
+    };
+    const hide = () => { g.style.opacity = ""; tip.hide(); };
+    hit.addEventListener("pointerenter", show); hit.addEventListener("pointermove", show);
+    hit.addEventListener("pointerleave", hide); hit.addEventListener("focus", show); hit.addEventListener("blur", hide);
+    svg.append(hit);
+  });
+  host.append(svg);
+}
+
+/* ---------- render ---------- */
+function renderKpis(s) {
+  const n = s.networth, h = s.net_worth_history, k = $("#kpis");
+  const known = n.accounts.length > 0 || n.investments_cents > 0;
+  let note = "Add balances to see this", dir = null;
+  if (known && h.length >= 2) {
+    const d = n.net_worth_cents - h[0].net_worth_cents;
+    dir = d >= 0 ? "up" : "down";
+    note = `${d >= 0 ? "Up" : "Down"} ${usd0(Math.abs(d))} since ${dayLabel(h[0].date)}`;
+  } else if (known) note = "History builds up as you refresh each day";
+  const tile = (key, cls, label, value, sub) => {
+    const open = state.kpi === key;
+    const b = el("button", { class: "kpi " + cls, type: "button", "aria-expanded": String(open), "aria-controls": "kpi-detail",
+                             title: "Show the breakdown" },
+      el("span", { class: "more", "aria-hidden": "true" }, open ? "Hide" : "Details", ico(open ? "chevUp" : "chevDown", 12)),
+      el("div", { class: "lbl", text: label }), el("div", { class: "val", text: value }),
+      el("div", { class: "note" + (key === "net" && dir ? " " + dir : "") }, key === "net" && dir ? ico(dir, 13) : null, sub));
+    b.addEventListener("click", () => { state.kpi = open ? null : key; renderKpis(state.s); });
+    return b;
+  };
+  const invSub = { positions: "from your positions files", balances: "from account balances", none: "add positions files" }[n.investments_source];
+  k.replaceChildren(
+    tile("net", "hero", "Net worth", known ? usd0(n.net_worth_cents) : "—", note),
+    tile("cash", "", "Cash and savings", usd0(n.cash_cents), `${n.accounts.filter(a => a.kind === "checking" || a.kind === "savings").length} accounts`),
+    tile("inv", "", "Investments", usd0(n.investments_cents), invSub),
+    tile("debt", "", "Debt", usd0(n.debt_cents), n.debt_cents ? "owed on cards" : "none recorded"));
+  const miss = n.missing_balances.length;
+  if (miss) k.append(el("div", { class: "kpi-warn" }, ico("alert"),
+    el("span", { text: `${miss} account${miss === 1 ? " has" : "s have"} no balance yet, so net worth leaves ${miss === 1 ? "it" : "them"} out.` }),
+    el("button", { class: "btn small", type: "button", text: "Update balances", onclick: () => $("#open-balances").click() })));
+  renderKpiDetail(s);
+}
+
+const KIND_LABEL = { checking: "Checking", savings: "Savings", credit: "Credit card", brokerage: "Brokerage", retirement: "Retirement" };
+function renderKpiDetail(s) {
+  const host = $("#kpi-detail"), n = s.networth, key = state.kpi;
+  host.hidden = !key;
+  if (!key) return;
+  const accts = n.accounts;
+  const acctTable = list => dataTable(["Account", "Type", "Balance", "As of"],
+    list.map(a => [a.account, KIND_LABEL[a.kind] || a.kind, usd(a.balance_cents), dayLabel(a.as_of)]));
+  const cash = accts.filter(a => (a.kind === "checking" || a.kind === "savings") || (a.kind === "credit" && a.balance_cents > 0));
+  const debt = accts.filter(a => a.kind === "credit" && a.balance_cents < 0);
+  const inv = accts.filter(a => a.kind === "brokerage" || a.kind === "retirement");
+  const kids = [];
+  const section = (title, node) => { kids.push(el("h3", { text: title }), node); };
+  const empty = text => el("p", { class: "empty", text });
+  const sub = (text) => el("p", { class: "muted", style: "margin:6px 0 0;font-size:13px", text });
+
+  if (key === "net") {
+    section("How this adds up", dataTable(["", "Amount"], [
+      ["Cash and savings", usd(n.cash_cents)], ["Investments", usd(n.investments_cents)],
+      ["Debt (subtracted)", "−" + usd(n.debt_cents)], ["Net worth", usd(n.net_worth_cents)]]));
+  }
+  if (key === "net" || key === "cash") section("Cash and savings", cash.length ? acctTable(cash) : empty("No cash balances yet."));
+  if (key === "net" || key === "inv") {
+    const src = { positions: "Counted from your positions files; the balances below are not added again.",
+                  balances: "Counted from account balances; add positions files for per-holding detail.", none: "" }[n.investments_source];
+    if (inv.length) section("Investment accounts", el("div", {}, dataTable(["Account", "Type", "Balance", "As of"],
+      inv.map(a => [a.account + (a.counted ? "" : " (not added)"), KIND_LABEL[a.kind] || a.kind, usd(a.balance_cents), dayLabel(a.as_of)])), src ? sub(src) : null));
+    else if (n.investments_source === "none") section("Investments", empty("No investment balances or positions files yet."));
+    const pos = (s.portfolio.positions || []).slice(0, 10);
+    if (pos.length) section("Largest holdings", dataTable(["Holding", "Class", "Value", "Weight"],
+      pos.map(p => [p.symbol, p.asset_class, usd(p.value_cents), p.weight_pct + "%"])));
+  }
+  if (key === "net" || key === "debt") section("Debt", debt.length ? acctTable(debt.map(a => ({ ...a, balance_cents: -a.balance_cents }))) : empty("No card balances owed."));
+  if (n.missing_balances.length) kids.push(sub("No balance yet for: " + n.missing_balances.join(", ") + ". Use Update balances to add them."));
+  host.replaceChildren(...kids);
+}
+
+function renderNetWorth(s) {
+  const host = $("#nw-chart"), h = s.net_worth_history, box = $("#card-networth");
+  box.querySelectorAll(".tablewrap").forEach(t => t.remove());
+  $("#nw-sub").textContent = h.length ? `${h.length} daily snapshot${h.length === 1 ? "" : "s"}` : "";
+  if (state.tables.networth && h.length) {
+    host.replaceChildren(dataTable(["Date", "Net worth", "Cash", "Investments", "Debt"],
+      h.slice().reverse().map(r => [r.date, usd0(r.net_worth_cents), usd0(r.cash_cents), usd0(r.investments_cents), usd0(r.debt_cents)])));
+    return;
+  }
+  if (h.length < 2) {
+    host.replaceChildren(el("p", { class: "empty", text: h.length
+      ? "One snapshot so far. The line appears after a second day: open this page or run the weekly refresh again later."
+      : "Set your account balances (top right) and add positions files to start tracking net worth." }));
+    return;
+  }
+  const pts = h.map(r => ({ date: r.date, t: +new Date(r.date + "T00:00:00"), y: r.net_worth_cents / 100,
+    extra: [tipRow("Cash", usd0(r.cash_cents)), tipRow("Investments", usd0(r.investments_cents)), tipRow("Debt", usd0(r.debt_cents))] }));
+  lineChart(host, pts, `Net worth from ${dayLabel(h[0].date)} to ${dayLabel(h[h.length - 1].date)}, now ${usd0(h[h.length - 1].net_worth_cents)}`);
+}
+
+function renderInsights(s) {
+  const row = i => el("div", { class: "insight" },
+    el("div", { class: "tag " + i.level }, ico(LEVEL_ICON[i.level] || "info"),
+      i.level === "watch" ? "Watch" : i.level === "good" ? "Good" : "Note"),
+    el("div", {}, el("div", { class: "ttl", text: i.title }), el("div", { class: "det", text: i.detail })));
+  const watch = s.insights.filter(i => i.level === "watch"), rest = s.insights.filter(i => i.level !== "watch");
+  const kids = watch.slice(0, 3).map(row);
+  if (!watch.length) kids.push(el("p", { class: "empty", text: "Nothing needs your attention." }));
+  const more = [...watch.slice(3), ...rest];
+  if (more.length) kids.push(el("details", { class: "more-list" }, el("summary", { text: `${more.length} more observation${more.length > 1 ? "s" : ""}` }),
+    el("div", { class: "insights", style: "margin-top:8px" }, ...more.map(row))));
+  $("#ins-sub").textContent = watch.length ? `${watch.length} to look at` : "all clear";
+  $("#insights").replaceChildren(...kids);
+}
+
+function renderNeeds(s) {
+  const list = s.needs_category || [];
+  $("#card-needs").hidden = !list.length;
+  if (!list.length) return;
+  $("#needs-sub").textContent = "pick one and it applies to every charge from that merchant, now and later";
+  $("#needs").replaceChildren(...list.map(m => {
+    const pick = el("select", { class: "btn", "aria-label": "Category for " + m.merchant },
+      el("option", { value: "", text: "Choose…" }),
+      ...s.category_choices.map(c => el("option", { value: c, text: c })));
+    const save = el("button", { class: "btn small primary", type: "button", text: "Save" });
+    save.addEventListener("click", async () => {
+      if (!pick.value) { pick.focus(); return; }
+      save.disabled = true;
+      try {
+        await api("/api/categorize", { method: "POST", body: JSON.stringify({ merchant: m.merchant, category: pick.value }) });
+        await load($("#month").value);
+      } catch (e) { $("#status").textContent = e.message; save.disabled = false; }
+    });
+    return el("div", { class: "need" },
+      el("div", { class: "need-name" }, el("div", { class: "ttl", text: m.merchant }),
+        el("div", { class: "det", text: `${m.n} ${m.n === 1 ? "charge" : "charges"}, ${usd(m.total_cents)} total. e.g. ${m.example}` })),
+      pick, save);
+  }));
+}
+
+function renderCashflow(s) {
+  const host = $("#cf-chart"), f = s.cashflow;
+  if (!f.length) { host.replaceChildren(el("p", { class: "empty", text: "No transactions yet." })); return; }
+  if (state.tables.cashflow) {
+    host.replaceChildren(dataTable(["Month", "Income", "Spending", "Kept", "Savings rate"],
+      f.slice().reverse().map(r => [r.month, usd0(r.income), usd0(r.spending), usd0(r.net), r.savings_rate == null ? "—" : pct(r.savings_rate)])));
+    return;
+  }
+  barChart(host, f, `Income and spending for the last ${f.length} months`);
+}
+
+function renderCategories(s) {
+  const box = $("#cats"), cats = s.categories;
+  $("#cat-sub").textContent = s.month ? monthName(s.month) : "";
+  if (!cats.length) { box.replaceChildren(el("p", { class: "empty", text: "Nothing spent in this month yet." })); $("#txns").replaceChildren(); return; }
+  const max = Math.max(1, ...cats.map(c => c.cents));
+  box.replaceChildren(...cats.map(c => {
+    const row = el("button", { class: "row", type: "button", "aria-pressed": String(state.category === c.category) },
+      el("span", { class: "name", text: c.category }),
+      el("span", { class: "track" }, el("div", { class: "bar", style: `width:${Math.max(0, c.cents) / max * 100}%` })),
+      el("span", { class: "amt" }, usd0(c.cents), el("span", { text: pct(c.share) })));
+    row.addEventListener("click", () => { state.category = state.category === c.category ? null : c.category; renderCategories(s); loadTxns(); });
+    return row;
+  }));
+  if (!state.category) $("#txns").replaceChildren(el("p", { class: "muted", style: "margin:0", text: "Click a category to see its transactions." }));
+}
+async function loadTxns() {
+  const host = $("#txns");
+  if (!state.category) return;
+  try {
+    const rows = await api(`/api/transactions?month=${encodeURIComponent(state.s.month)}&category=${encodeURIComponent(state.category)}`);
+    host.replaceChildren(el("h3", { style: "font-size:14px;margin:0 0 6px", text: `${state.category}, ${monthName(state.s.month)}` }),
+      rows.length ? dataTable(["Date", "Amount", "Description", "Account"], rows.map(r => [r.date, usd(r.amount_cents), r.description, r.account]))
+        : el("p", { class: "empty", text: "No transactions." }));
+    host.querySelectorAll("td:nth-child(3), td:nth-child(4), th:nth-child(3), th:nth-child(4)").forEach(c => c.classList.remove("num"));
+  } catch (e) { host.replaceChildren(el("p", { class: "empty", text: e.message })); }
+}
+
+function renderRecurring(s) {
+  const r = s.recurring, host = $("#recurring");
+  $("#rec-sub").textContent = r.length ? `about ${usd0(r.reduce((a, x) => a + x.annual_cents, 0))} a year` : "";
+  host.replaceChildren(r.length ? dataTable(["Merchant", "Each", "Every", "Per year"],
+    r.slice(0, 12).map(x => [titleCase(x.merchant), usd(x.typical_cents), cadence(x.cadence_days), usd0(x.annual_cents)]))
+    : el("p", { class: "empty", text: "None detected yet. It needs at least 3 regular charges from a merchant." }));
+}
+function renderMerchants(s) {
+  const m = s.top_merchants, host = $("#merchants");
+  $("#mer-sub").textContent = s.month ? monthName(s.month) : "";
+  host.replaceChildren(m.length ? dataTable(["Merchant", "Spent", "Times"], m.map(x => [titleCase(x.merchant), usd0(x.cents), String(x.count)]))
+    : el("p", { class: "empty", text: "No spending this month." }));
+}
+
+function renderPortfolio(s) {
+  const p = s.portfolio, host = $("#portfolio");
+  $("#pf-sub").textContent = p.total_cents ? usd0(p.total_cents) + " total" : "";
+  if (!p.positions.length) {
+    host.replaceChildren(el("p", { class: "empty", text: "No holdings yet. Download a positions CSV from Fidelity or Schwab into data/positions/ and copy portfolio.example.json to data/portfolio.json." }));
+    return;
+  }
+  const kids = [];
+  if (p.target_drift.length) {
+    kids.push(el("h3", { style: "font-size:14px;margin:0 0 6px", text: "Against your targets" }));
+    const max = Math.max(50, ...p.target_drift.flatMap(d => [d.actual_pct, d.target_pct]));
+    const rows = p.target_drift.map(d => {
+      const out = p.outside_band.includes(d.symbol);
+      const track = el("span", { class: "track" }, el("div", { class: "bar", style: `width:${d.actual_pct / max * 100}%` }),
+        el("span", { class: "target-tick", style: `left:calc(${d.target_pct / max * 100}% - 1px)`, title: `target ${d.target_pct}%` }));
+      return el("div", { class: "row static" }, el("span", { class: "name", text: d.symbol }), track,
+        el("span", { class: "amt" }, `${d.actual_pct}%`, el("span", { text: `target ${d.target_pct}%` }),
+          out ? el("span", { class: "flag" }, ico("alert", 12), "outside band") : null));
+    });
+    kids.push(el("div", { class: "rows" }, ...rows),
+      el("p", { class: "muted", style: "margin:6px 0 14px;font-size:13px", text: `Tick = target. Band is +/-${p.rebalance_band_pp} points. Measured on ${usd0(p.targets_total_cents)}.` }));
+  }
+  kids.push(el("h3", { style: "font-size:14px;margin:0 0 6px", text: "By asset class" }));
+  const maxc = Math.max(1, ...p.by_asset_class.map(c => c.value_cents));
+  kids.push(el("div", { class: "rows" }, ...p.by_asset_class.map(c => el("div", { class: "row static" }, el("span", { class: "name", text: c.asset_class }),
+    el("span", { class: "track" }, el("div", { class: "bar", style: `width:${c.value_cents / maxc * 100}%` })),
+    el("span", { class: "amt" }, usd0(c.value_cents), el("span", { text: `${c.weight_pct}%` }))))));
+  if (p.policy) kids.push(el("p", { class: "muted", style: "margin:12px 0 0;font-size:13px", text: "Your policy: " + p.policy }));
+  host.replaceChildren(...kids);
+}
+
+function render() {
+  const s = state.s;
+  const sel = $("#month");
+  sel.replaceChildren(...s.months_available.slice().reverse().map(m => el("option", { value: m, text: monthName(m) })));
+  if (s.month) sel.value = s.month;
+  renderKpis(s); renderNetWorth(s); renderInsights(s); renderNeeds(s); renderCashflow(s); renderCategories(s);
+  renderRecurring(s); renderMerchants(s); renderPortfolio(s);
+  document.querySelectorAll("[data-table-toggle]").forEach(b => b.setAttribute("aria-pressed", String(!!state.tables[b.dataset.tableToggle])));
+  if (state.category) loadTxns();
+}
+
+async function load(month) {
+  const main = $("#main");
+  main.classList.add("loading"); main.setAttribute("aria-busy", "true");
+  try {
+    state.s = await api("/api/summary" + (month ? `?month=${encodeURIComponent(month)}` : ""));
+    state.category = null;
+    render();
+    $("#status").textContent = "";
+  } catch (e) { $("#status").textContent = e.message; }
+  finally { main.classList.remove("loading"); main.setAttribute("aria-busy", "false"); }
+}
+
+/* ---------- events ---------- */
+$("#month").addEventListener("change", e => load(e.target.value));
+$("#refresh").addEventListener("click", () => load($("#month").value));
+document.querySelectorAll("[data-table-toggle]").forEach(b => b.addEventListener("click", () => {
+  const k = b.dataset.tableToggle; state.tables[k] = !state.tables[k];
+  b.setAttribute("aria-pressed", String(!!state.tables[k]));
+  if (k === "networth") renderNetWorth(state.s); else renderCashflow(state.s);
+}));
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (state.s) { renderNetWorth(state.s); renderCashflow(state.s); } }, 120); });
+
+/* statement upload */
+$("#import-btn").addEventListener("click", () => $("#import-file").click());
+const pdfDlg = $("#pdf");
+const pdfState = { preview: null };
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1] || "");
+    r.onerror = () => reject(new Error("couldn't read the file"));
+    r.readAsDataURL(file);
+  });
+}
+async function previewPdf(file) {
+  pdfState.preview = null;
+  $("#pdf-save").disabled = true; $("#pdf-acct").hidden = true;
+  $("#pdf-body").replaceChildren(el("p", { class: "empty", text: "Reading " + file.name + "… this can take a minute." }));
+  pdfDlg.showModal();
+  try {
+    const p = await api("/api/pdf-preview", { method: "POST", body: JSON.stringify({ filename: file.name, content_b64: await fileToBase64(file) }) });
+    pdfState.preview = p;
+    const net = p.rows.reduce((s, r) => s + r.amount_cents, 0);
+    const kids = [];
+    if (p.warnings.length) kids.push(el("div", { class: "banner", style: "margin-bottom:8px", text: [...new Set(p.warnings)].join(" ") }));
+    kids.push(el("p", { class: "muted", style: "margin:0 0 6px", text: `${p.rows.length} transactions` + (p.period[0] ? `, ${p.period[0]} to ${p.period[1] || "?"}` : "") + `. Money out is negative. Net ${usd(net)}.` }));
+    kids.push(el("div", { style: "max-height:46vh;overflow:auto" }, dataTable(["Date", "Description", "Amount"],
+      p.rows.map(r => [r.date, r.description, usd(r.amount_cents)]))));
+    $("#pdf-body").replaceChildren(...kids);
+    $("#pdf-accounts").replaceChildren(...p.accounts.map(a => el("option", { value: a.name })));
+    $("#pdf-account").value = p.suggested_account || "";
+    $("#pdf-kind").value = "credit";
+    $("#pdf-acct").hidden = false; $("#pdf-save").disabled = false;
+  } catch (err) {
+    $("#pdf-body").replaceChildren(el("p", { class: "empty", text: err.message }));
+  }
+}
+$("#pdf-cancel").addEventListener("click", () => pdfDlg.close());
+$("#pdf-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const p = pdfState.preview, account = $("#pdf-account").value.trim();
+  if (!p || !account) { $("#pdf-account").focus(); return; }
+  $("#pdf-save").disabled = true;
+  try {
+    const r = await api("/api/pdf-import", { method: "POST", body: JSON.stringify({
+      account, kind: $("#pdf-kind").value, filename: p.filename, rows: p.rows }) });
+    pdfDlg.close();
+    await load($("#month").value);
+    $("#status").textContent = `${p.filename}: ${r.added} new into ${r.account}` + (r.skipped ? ` (${r.skipped} already there)` : "");
+  } catch (err) {
+    $("#pdf-body").prepend(el("div", { class: "banner", style: "margin-bottom:8px", text: err.message }));
+    $("#pdf-save").disabled = false;
+  }
+});
+
+$("#import-file").addEventListener("change", async e => {
+  const all = [...e.target.files]; e.target.value = "";
+  const pdf = all.find(f => /\.pdf$/i.test(f.name));
+  const files = all.filter(f => f !== pdf);
+  if (pdf) previewPdf(pdf);
+  const notes = [];
+  for (const f of files) {
+    $("#status").textContent = `Importing ${f.name}…`;
+    try {
+      const r = await api("/api/import", { method: "POST", body: JSON.stringify({ filename: f.name, content: await f.text() }) });
+      notes.push(`${f.name}: ${r.added} new into ${r.account}`);
+    } catch (err) { notes.push(`${f.name}: ${err.message}`); }
+  }
+  if (files.length) { await load($("#month").value); $("#status").textContent = notes.join(" · "); }
+});
+
+/* balances dialog */
+const dlg = $("#bal");
+$("#open-balances").addEventListener("click", () => {
+  const accts = state.s ? state.s.all_accounts : [];
+  $("#bal-rows").replaceChildren(...(accts.length ? accts : []).map(a => el("label", {},
+    el("span", {}, a.name, el("span", { class: "muted", text: `  ${a.kind}${a.balance_cents != null ? ", now " + usd(a.balance_cents) : ""}` })),
+    el("input", { type: "number", step: "0.01", name: a.name, placeholder: a.kind === "credit" ? "amount owed" : "balance", "aria-label": a.name }))));
+  $("#bal-note").textContent = accts.length ? "" : "Import some transactions first so your accounts exist here.";
+  dlg.showModal();
+});
+$("#bal-cancel").addEventListener("click", () => dlg.close());
+$("#bal-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const inputs = [...dlg.querySelectorAll("input")].filter(i => i.value !== "");
+  try {
+    for (const i of inputs) await api("/api/balance", { method: "POST", body: JSON.stringify({ account: i.name, amount: +i.value }) });
+    dlg.close(); await load($("#month").value);
+  } catch (err) { $("#bal-note").textContent = err.message; }
+});
+
+/* chat */
+const msgs = $("#msgs"), input = $("#chat-input");
+function renderMarkdown(into, text) {
+  const inline = (parent, t) => {
+    let last = 0;
+    for (const m of t.matchAll(/\*\*[^*]+\*\*|`[^`]+`/g)) {
+      if (m.index > last) parent.append(t.slice(last, m.index));
+      parent.append(m[0][0] === "*" ? el("strong", { text: m[0].slice(2, -2) }) : el("code", { text: m[0].slice(1, -1) }));
+      last = m.index + m[0].length;
+    }
+    if (last < t.length) parent.append(t.slice(last));
+  };
+  let list = null, para = null;
+  for (const line of text.split("\n")) {
+    const li = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+    if (li) {
+      para = null;
+      if (!list) { list = el(/^\s*\d/.test(line) ? "ol" : "ul"); into.append(list); }
+      const item = el("li"); inline(item, li[1]); list.append(item);
+    } else if (line.trim() === "") { list = null; para = null; }
+    else { list = null; if (!para) { para = el("p"); into.append(para); } else para.append(el("br")); inline(para, line.replace(/^#+\s*/, "")); }
+  }
+}
+function addMsg(kind, text) {
+  const m = el("div", { class: "msg " + kind });
+  if (kind === "bot") renderMarkdown(m, text); else m.textContent = text;
+  msgs.append(m); msgs.scrollTop = msgs.scrollHeight; return m;
+}
+async function send(text) {
+  text = text.trim();
+  if (!text || state.busy) return;
+  state.busy = true; $("#send").disabled = true;
+  addMsg("user", text); input.value = ""; autosize();
+  const wait = el("div", { class: "msg bot" }, el("span", { class: "dots", text: "Thinking" }));
+  msgs.append(wait); msgs.scrollTop = msgs.scrollHeight;
+  try {
+    const r = await api("/api/chat", { method: "POST", body: JSON.stringify({ message: text, session_id: state.session }) });
+    state.session = r.session_id || state.session;
+    wait.remove(); addMsg("bot", r.reply || "(no answer)");
+  } catch (e) { wait.remove(); addMsg("err", e.message); }
+  finally { state.busy = false; $("#send").disabled = false; input.focus(); }
+}
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(140, input.scrollHeight) + "px"; }
+$("#chat-form").addEventListener("submit", e => { e.preventDefault(); send(input.value); });
+input.addEventListener("input", autosize);
+input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(input.value); } });
+$("#new-chat").addEventListener("click", () => {
+  state.session = null;
+  msgs.replaceChildren(el("div", { class: "msg bot" }, el("p", { text: "New chat. What would you like to know?" })));
+});
+
+/* ---------- navigation ---------- */
+const TABS = ["home", "invest", "spend"];
+const TAB_TITLES = { home: "Home", invest: "Invest", spend: "Spend" };
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+function showTab(name, focus) {
+  if (!TABS.includes(name)) name = "home";
+  state.tab = name;
+  for (const t of TABS) {
+    const on = t === name;
+    $("#panel-" + t).hidden = !on;
+    const b = $("#tab-" + t); b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
+  }
+  document.title = TAB_TITLES[name] + " · fintrack";
+  $("#month-wrap").hidden = name !== "spend";
+  if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+  store("tab", name);
+  if (state.s) requestAnimationFrame(() => { renderNetWorth(state.s); renderCashflow(state.s); });  // charts measure their width when visible
+  if (focus) $("#panel-" + name).focus({ preventScroll: true });
+  window.scrollTo({ top: 0 });
+}
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab, true); });
+$("#tabs").addEventListener("keydown", e => {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key) || !e.target.matches("[data-tab]")) return;
+  const i = TABS.indexOf(state.tab);
+  const j = e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + TABS.length) % TABS.length;
+  e.preventDefault(); showTab(TABS[j]); $("#tab-" + TABS[j]).focus();
+});
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (TABS.includes(h) && h !== state.tab) showTab(h); });
+document.addEventListener("click", e => { const m = $("#data-menu"); if (m.open && !m.contains(e.target)) m.open = false; });
+function goTab(name) { showTab(name, true); }
+
+/* chat drawer */
+let chatOpener = null;
+function openChat(prefill) {
+  chatOpener = document.activeElement;
+  $("#chat").classList.add("open"); $("#scrim").hidden = false; $("#open-chat").setAttribute("aria-expanded", "true");
+  if (prefill) { input.value = prefill; autosize(); }
+  setTimeout(() => input.focus(), 50);
+}
+function closeChat() {
+  $("#chat").classList.remove("open"); $("#scrim").hidden = true; $("#open-chat").setAttribute("aria-expanded", "false");
+  if (chatOpener && chatOpener.focus) chatOpener.focus();
+}
+$("#open-chat").addEventListener("click", () => $("#chat").classList.contains("open") ? closeChat() : openChat());
+$("#close-chat").addEventListener("click", closeChat);
+$("#scrim").addEventListener("click", closeChat);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && $("#chat").classList.contains("open")) closeChat();
+  if (e.key === "Tab" && $("#chat").classList.contains("open")) {
+    const f = [...$("#chat").querySelectorAll("button:not([disabled]), textarea")];
+    const first = f[0], last = f[f.length - 1];
+    if (!$("#chat").contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+  if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); openChat(); }
+});
+
+/* ---------- next steps ---------- */
+const adv = { data: null, timer: null };
+const signed = (v, unit = "%") => v == null ? "--" : `${v > 0 ? "+" : ""}${v}${unit}`;
+const cls = v => v == null ? "" : v >= 0 ? "pos" : "neg";
+function link(url, text) { return el("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: text || new URL(url).hostname.replace(/^www\./, "") }); }
+function sources(list) {
+  if (!list || !list.length) return null;
+  const span = el("span", { class: "src" });
+  list.forEach((u, i) => { if (i) span.append(" · "); span.append(link(u)); });
+  return span;
+}
+function bullets(items) { return el("ul", {}, ...items.map(t => el("li", { text: t }))); }
+
+async function setStep(key, status, reason) {
+  try { await api("/api/step", { method: "POST", body: JSON.stringify({ key, status, reason }) }); await loadAdvice(); }
+  catch (e) { $("#adv-status").textContent = e.message; }
+}
+
+function stepCard(st, n, opts = {}) {
+  const det = el("details", {}, el("summary", { text: "See reasoning" }));
+  if (st.reasoning.length) det.append(el("div", { class: "lbl", text: "Why" }), bullets(st.reasoning));
+  if (st.risks.length) det.append(el("div", { class: "lbl", text: "What would make this wrong" }), bullets(st.risks));
+  if (st.trigger) det.append(el("div", { class: "lbl", text: "Watch for" }), el("div", { text: st.trigger }));
+  if (st.policy_note) det.append(el("div", { class: "lbl", text: "Your policy" }), el("div", { text: st.policy_note }));
+  if (st.checks.length) det.append(el("div", { class: "lbl", text: "Checks" }), bullets(st.checks.map(c => (c.level === "block" ? "Failed: " : "Note: ") + c.text)));
+  if (st.sources.length) det.append(el("div", { class: "lbl", text: "Sources" }), sources(st.sources));
+  const acts = el("div", { class: "acts" });
+  if (!opts.heldBack) {
+    if (st.status === "open") {
+      acts.append(el("button", { class: "btn small primary", type: "button", text: "Mark done", "aria-label": `Mark done: ${st.title}`, onclick: () => setStep(st.key, "done") }),
+        el("button", { class: "btn small", type: "button", text: "Not now", onclick: () => setStep(st.key, "dismissed", "not now") }));
+    } else {
+      acts.append(el("button", { class: "btn small", type: "button", text: "Undo", onclick: () => setStep(st.key, "open") }));
+    }
+    acts.append(el("button", { class: "btn small", type: "button", text: "Ask about this",
+      onclick: () => openChat(`Walk me through "${st.title}". Why this, why now, and what could go wrong?`) }));
+  }
+  return el("li", { class: "step" + (st.status !== "open" ? " done" : "") + (opts.heldBack ? "" : " numbered") },
+    el("div", { class: "row1" },
+      opts.heldBack ? null : el("span", { class: "num", "aria-hidden": "true" }, st.status === "open" ? String(n) : ico("check", 13)),
+      el("span", { class: "ttl", text: st.title }),
+      st.when ? el("span", { class: "chip when", text: st.when }) : null,
+      st.warnings ? el("span", { class: "chip warn", text: `${st.warnings} check${st.warnings > 1 ? "s" : ""} to review` }) : null,
+      st.confidence ? el("span", { class: "chip", text: `${st.confidence} confidence` }) : null),
+    st.why ? el("p", { class: "why", text: st.why }) : null,
+    opts.heldBack ? el("p", { class: "why", text: (st.checks.find(c => c.level === "block") || {}).text || "" }) : null,
+    acts, det);
+}
+
+function choreCard(c, here) {
+  return el("li", { class: "step" },
+    el("div", { class: "row1" }, el("span", { class: "ttl", text: c.title })),
+    el("p", { class: "why", text: c.why }),
+    el("div", { class: "acts" },
+      c.target && c.target !== here ? el("button", { class: "btn small primary", type: "button", text: "Go", onclick: () => goTab(c.target) }) : null,
+      c.key.startsWith("chore:vest") ? null : el("button", { class: "btn small", type: "button", text: "Not now", onclick: () => setStep(c.key, "dismissed") })));
+}
+
+function renderSteps() {
+  const d = adv.data; if (!d) return;
+  const plan = d.steps, latest = d.latest;
+  $("#adv-sub").textContent = latest ? `last review ${plan.advice_date}${latest.web ? "" : " (no news)"}` : "not run yet";
+  if (latest) $("#adv-disclaimer").textContent = latest.advice.disclaimer;
+  const running = d.job.running;
+
+  /* Home: top 3 */
+  const home = [];
+  if (running) home.push(el("p", { class: "muted" }, el("span", { class: "dots", text: "Reviewing the news and your holdings" })));
+  if (plan.headline) home.push(el("p", { class: "headline", text: plan.headline }));
+  const top = plan.open.slice(0, 3);
+  if (top.length) home.push(el("ol", { class: "steps" }, ...top.map((st, i) => stepCard(st, i + 1))));
+  else if (!plan.chores.length && !running) {
+    home.push(el("div", { class: "good-box" }, el("strong", { text: latest ? "You're on track." : "Nothing to do yet." }),
+      el("span", { class: "muted", text: latest ? `Nothing needs action from the ${plan.advice_date} review.` : "Run a review to get your first suggestions." }),
+      el("button", { class: "btn small primary", type: "button", text: latest ? "Get new advice" : "Run your first review", onclick: runAdvice })));
+  }
+  if (plan.chores.length) home.push(el("ul", { class: "steps", style: "margin-top:10px" }, ...plan.chores.slice(0, 2).map(c => choreCard(c, "home"))));
+  if (plan.open.length > 3 || plan.held_back.length || plan.done.length)
+    home.push(el("button", { class: "btn small", type: "button", style: "margin-top:10px", text: `See all (${plan.open.length} open)`, onclick: () => goTab("invest") }));
+  $("#steps-home-sub").textContent = latest ? `from your ${plan.advice_date} review` : "";
+  $("#steps-home").replaceChildren(...home);
+
+  /* Invest: everything */
+  const full = [];
+  if (plan.headline) full.push(el("p", { class: "headline", text: plan.headline }));
+  if (plan.open.length) full.push(el("ol", { class: "steps" }, ...plan.open.map((st, i) => stepCard(st, i + 1))));
+  else full.push(el("p", { class: "empty", text: latest ? "Nothing open. Everything from this review is done or dismissed." : "Click \"Get new advice\" to have Claude research the news and suggest your next moves. It takes a few minutes." }));
+  if (plan.chores.length) full.push(el("h3", { style: "font-size:14px;margin:14px 0 6px", text: "Housekeeping" }), el("ul", { class: "steps" }, ...plan.chores.map(c => choreCard(c, "invest"))));
+  if (plan.done.length) full.push(el("details", { class: "more-list" }, el("summary", { text: `Done or dismissed (${plan.done.length})` }),
+    el("ol", { class: "steps", style: "margin-top:8px" }, ...plan.done.map(st => stepCard(st, 0)))));
+  if (plan.held_back.length) full.push(el("details", { class: "more-list" }, el("summary", { text: `Held back because a check failed (${plan.held_back.length})` }),
+    el("ul", { class: "steps", style: "margin-top:8px" }, ...plan.held_back.map(st => stepCard(st, 0, { heldBack: true })))));
+  $("#steps-full").replaceChildren(...full);
+}
+
+/* ---------- investing detail (Invest tab, below the steps) ---------- */
+function divergingRows(entries) {
+  const max = Math.max(5, ...entries.map(([, v]) => Math.abs(v || 0)));
+  return el("div", { class: "rows" }, ...entries.map(([label, v]) => el("div", { class: "div-row" },
+    el("span", { class: "name", text: label, style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }),
+    el("span", { class: "div-track" }, el("span", { class: "mid" }),
+      v == null ? null : el("span", { class: "b " + (v >= 0 ? "up" : "down"), style: `width:${Math.abs(v) / max * 50}%` })),
+    el("span", { class: "num " + cls(v), style: "text-align:right;font-variant-numeric:tabular-nums", text: signed(v) }))));
+}
+function disclosure(title, ...kids) { return el("details", { class: "more-list" }, el("summary", { text: title }), el("div", { style: "margin-top:8px" }, ...kids)); }
+
+function renderAdvisor() {
+  const d = adv.data, body = $("#adv-body");
+  if (!d) return;
+  const kids = [], live = d.live, latest = d.latest;
+  if (d.error) kids.push(el("p", { class: "muted", text: d.error }));
+  if (live) {
+    const c = live.cash, sl = live.sleeves;
+    kids.push(el("h3", { text: "Money to work with" }), dataTable(["", "Amount"], [
+      ["Cash above emergency fund and plans", usd0(c.investable_cash_cents)],
+      ["Investable per month", usd0(c.monthly_investable_cents)],
+      [`Sector and theme picks: ${sl.satellite_pct}% of ${sl.satellite_cap_pct}% cap, room`, usd0(sl.satellite_room_cents)],
+      ...live.equity_comp.vests_next_12m.map(v => [`${v.symbol} vest ${v.date}`, v.value_cents ? usd0(v.value_cents) : `${v.shares} sh`]),
+    ]));
+    if (live.positions.length) {
+      const mk = live.market.held;
+      kids.push(el("h3", { text: "Holdings and trends" }));
+      const cols = ["Symbol", "Value", "Weight", "Cost basis", "Gain", "3m", "1y", "vs 200-day", "Trend"];
+      const rows = live.positions.map(p => {
+        const m = mk[p.symbol] || {};
+        return [`${p.symbol}${p.sleeve && p.sleeve !== "core" ? " · " + p.sleeve : ""}`, usd0(p.value_cents), `${p.weight_pct}%`,
+          p.cost_basis_cents == null ? "--" : usd0(p.cost_basis_cents),
+          p.unrealized_gain_cents == null ? "--" : `${usd0(p.unrealized_gain_cents)} (${signed(p.unrealized_gain_pct)})`,
+          signed(m.return_3m_pct), signed(m.return_1y_pct), signed(m.vs_sma200_pct), m.trend || "--"];
+      });
+      kids.push(dataTable(cols, rows));
+      const srcs = [...new Set(Object.values(mk).map(m => `${m.source} as of ${m.as_of}`))];
+      if (srcs.length) kids.push(el("p", { class: "muted", style: "font-size:13px;margin:6px 0 0", text: "Prices: " + srcs.join("; ") + "." }));
+      const missing = Object.keys(live.market_errors || {});
+      if (missing.length) kids.push(el("p", { class: "muted", style: "font-size:13px", text: "No prices for: " + missing.join(", ") + "." }));
+    }
+    const sigs = live.signals;
+    if (sigs.length) {
+      const row = sg => el("div", { class: "insight" },
+        el("span", { class: "tag " + sg.level }, ico(LEVEL_ICON[sg.level] || "info"), sg.level === "watch" ? "Watch" : "Note"),
+        el("div", {}, el("div", { class: "ttl", text: sg.title }), el("div", { class: "det", text: sg.detail })));
+      kids.push(el("h3", { text: "What the numbers show" }), el("div", { class: "insights" }, ...sigs.slice(0, 3).map(row)));
+      if (sigs.length > 3) kids.push(disclosure(`${sigs.length - 3} more`, el("div", { class: "insights" }, ...sigs.slice(3).map(row))));
+    }
+    const sectors = Object.entries(live.market.sectors).sort((x, y) => (y[1].return_3m_pct ?? -999) - (x[1].return_3m_pct ?? -999));
+    const bm = Object.entries(live.market.benchmarks);
+    if (sectors.length || bm.length) {
+      const parts = [];
+      if (sectors.length) parts.push(el("h3", { text: "Sector strength, 3-month return" }), divergingRows(sectors.map(([sym, m]) => [`${m.name || sym} (${sym})`, m.return_3m_pct])));
+      if (bm.length) parts.push(el("h3", { text: "Markets, 1-year return" }), divergingRows(bm.map(([sym, m]) => [`${m.name || sym} (${sym})`, m.return_1y_pct])));
+      kids.push(disclosure("Market context: sectors and indexes", ...parts));
+    }
+  }
+  if (latest) {
+    const a = latest.advice;
+    if (a.market_view.summary || a.market_view.points.length || a.themes.length) {
+      const parts = [];
+      if (a.market_view.summary) parts.push(el("p", { style: "margin:0 0 6px", text: a.market_view.summary }));
+      if (a.market_view.points.length) parts.push(el("ul", { style: "margin:0;padding-left:20px;font-size:14px" },
+        ...a.market_view.points.map(pt => el("li", {}, pt.text + " ", pt.source ? link(pt.source) : null))));
+      for (const t of a.themes) parts.push(el("div", { style: "padding:6px 0;border-top:1px solid var(--grid);margin-top:6px" },
+        el("div", {}, el("strong", { text: t.name + " " }), el("span", { class: "chip", text: t.stance }),
+          t.affects.length ? el("span", { class: "muted", style: "font-size:13px", text: "  " + t.affects.join(", ") }) : null),
+        el("div", { class: "muted", style: "font-size:14px", text: t.why }), sources(t.sources)));
+      kids.push(disclosure("News and themes behind the advice", ...parts));
+    }
+    const ro = a.recovery_outlook || [];
+    const verdictText = { likely: "Likely to recover", possible: "Could recover", unlikely: "Unlikely to recover", unclear: "Too early to say" };
+    if (ro.length) kids.push(el("h3", { text: "Down right now: will they come back?" }),
+      el("div", { class: "outlooks" }, ...ro.map(r => el("div", { class: "outlook " + (r.outlook || "unclear") },
+        el("div", { class: "oh" }, el("span", { class: "sym", text: r.symbol }),
+          el("span", { class: "verdict" }, ico({ likely: "up", possible: "minus", unlikely: "x" }[r.outlook] || "info", 13),
+            verdictText[r.outlook] || "Too early to say")),
+        el("p", { text: r.why }),
+        r.watch ? el("p", { style: "font-size:13px" }, el("strong", { text: "Watch: " }), r.watch) : null,
+        sources(r.sources)))));
+    if (a.not_doing.length) kids.push(disclosure("Considered and rejected", bullets(a.not_doing)));
+  }
+  body.replaceChildren(...kids);
+}
+
+function advStatus(job) {
+  const st = $("#adv-status"), btn = $("#adv-run");
+  btn.disabled = !!job.running;
+  if (job.running) { st.replaceChildren(el("span", { class: "dots", text: "Researching the news and your holdings (a few minutes)" })); }
+  else if (job.error) st.textContent = job.error + (adv.data && adv.data.latest ? ` Showing the review from ${adv.data.steps.advice_date}.` : "");
+  else st.textContent = "";
+}
+
+async function loadAdvice() {
+  try {
+    adv.data = await api("/api/advice");
+    advStatus(adv.data.job); renderSteps(); renderAdvisor();
+    clearTimeout(adv.timer);
+    if (adv.data.job.running) adv.timer = setTimeout(loadAdvice, 5000);
+  } catch (e) { $("#adv-status").textContent = e.message; }
+}
+async function runAdvice() {
+  try {
+    const r = await api("/api/advise", { method: "POST", body: JSON.stringify({ web: $("#adv-web").checked }) });
+    advStatus(r.job); clearTimeout(adv.timer); adv.timer = setTimeout(loadAdvice, 3000);
+    $("#steps-home").prepend(el("p", { class: "muted" }, el("span", { class: "dots", text: "Reviewing the news and your holdings" })));
+  } catch (e) { $("#adv-status").textContent = e.message; }
+}
+$("#adv-run").addEventListener("click", runAdvice);
+
+const CHIPS = ["What should I do next with my money?", "Should I buy or sell anything right now?", "Give me a full analysis of my finances", "Where is my money going?", "Where can I cut back?", "Am I on track for my goals?", "Can I afford a $400 purchase?"];
+$("#chips").replaceChildren(...CHIPS.map(c => el("button", { class: "btn small", type: "button", text: c, onclick: () => send(c) })));
+
+const startTab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : (store("tab") || "home");
+showTab(startTab);
+load();
+loadAdvice();
+</script>
+</body>
+</html>

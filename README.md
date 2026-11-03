@@ -1,20 +1,68 @@
 # fintrack
 
-A local personal finance ledger: import bank exports, see where money goes.
-Python 3.9+, standard library only, data in one SQLite file that never leaves your machine.
+A local-first personal finance tracker and investing assistant. Import your bank and brokerage exports, see where
+the money goes, and get a short, ordered list of next steps for your investments, with the reasoning shown.
+Python 3.9+, standard library only, everything in one SQLite file that never leaves your machine.
+
+**[Try the live demo](https://YOUR_USER.github.io/fintrack/demo/)** (fake data, runs in your browser; see
+[Publishing the demo](#publishing-the-demo)) or run it yourself in two minutes, below.
+
+![Home: net worth, your next steps, what needs attention](docs/img/home.png)
+
+## What it does
+
+- **Tracks spending and net worth.** Import CSV/OFX/QFX/PDF statements; categories learn from your corrections.
+  Cash flow, recurring charges, savings rate and cash runway are computed, not guessed.
+- **Reads your portfolio.** Fidelity positions CSVs, SimpleFIN, or SnapTrade (automatic, read-only sync) give
+  holdings with cost basis and purchase dates.
+- **Adds market context.** Trend numbers (returns, moving averages, drawdowns, strength vs the S&P 500) are
+  computed from daily prices. No API key.
+- **Tells you the next step.** A researched, validated list of moves: what to buy, trim or hold, how much and
+  when. Each one shows its reasoning, risks and sources, and a checker blocks suggestions that contradict your
+  data (selling what you don't own, spending cash you don't have, selling a gain before it is long-term).
+- **Knows you.** One file, `data/me.md`, holds your goals and principles and is read every time.
+- **Chat.** Ask "should I buy a $400 jacket?" or "why this move?" and get an answer from your own numbers.
+
+| Invest: next steps, holdings, trends | Spend: cash flow and categories |
+|---|---|
+| ![Invest tab](docs/img/invest.png) | ![Spend tab](docs/img/spend.png) |
+
+Dark mode and phone layouts are built in ([dark](docs/img/home-dark.png), [phone](docs/img/home-phone.png)).
+
+> Informational only. This is not financial advice, and it is not a licensed adviser. The suggestions are ideas
+> to research. Check them against your own situation.
 
 ## Try it with fake data first
 
 ```sh
-git clone https://github.com/limiz6383/finance-tracker.git && cd finance-tracker
-git checkout claude/project-thread-s746yi
-python3 -m fintrack demo                 # builds demo-data/ from the synthetic test files
+git clone <this-repo-url> fintrack && cd fintrack
+python3 -m fintrack demo                 # builds demo-data/ from synthetic files, including a sample advisor answer
 export FINTRACK_DATA="$PWD/demo-data"    # this terminal now uses the fake data
-python3 -m fintrack ui                   # dashboard + chat + advisor in your browser (demo uses synthetic prices)
+python3 -m fintrack ui                   # dashboard + chat + advisor in your browser
 python3 -m fintrack report               # or stay in the terminal
-python3 -m fintrack ask "should I buy a $400 jacket?"   # terminal chat; needs Claude Code installed
 unset FINTRACK_DATA                      # back to your real data/ folder
 ```
+
+The chat and a live advisor run need [Claude Code](https://claude.com/claude-code) installed. The demo works without it.
+
+## Your own data
+
+Nothing personal is ever tracked by git: your data lives in `data/` (git-ignored), and the repo ships only
+`*.example.*` templates. Start with:
+
+```sh
+mkdir -p data && cp accounts.example.json data/accounts.json
+cp me.example.md data/me.md              # your goals and principles; read by the advisor and chat
+cp portfolio.example.json data/portfolio.json   # targets, equity comp, advisor rules
+```
+
+Then drop exports into `data/inbox/` and run `python3 -m fintrack import-dir`, or use **Import statement** in the UI.
+
+## Publishing the demo
+
+`python3 scripts/build-demo-site.py` writes `docs/demo/index.html`, the real dashboard on fake data as a single
+static page. In your GitHub repo settings, set Pages to deploy from the `main` branch `/docs` folder, and the demo
+will be at `https://<you>.github.io/<repo>/demo/`. `node scripts/make-screenshots.js` refreshes `docs/img`.
 
 ## Dashboard
 

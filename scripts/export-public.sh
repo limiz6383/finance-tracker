@@ -8,9 +8,10 @@ dest="${1:-../fintrack-public}"
 mkdir -p "$dest"
 git ls-files -z | xargs -0 -I{} cp --parents {} "$dest" 2>/dev/null || git ls-files -z | rsync -a --from0 --files-from=- . "$dest"
 cd "$dest"
-if grep -rIlE "/Users/|@gmail\.com" . >/dev/null 2>&1; then
+PATTERN="/Users/|@gmail\.com|@icloud\.com|@outlook\.com|@yahoo\.com"
+if grep -rIlE "$PATTERN" --exclude-dir=.git --exclude=export-public.sh . >/dev/null 2>&1; then
   echo "Found personal-looking paths or emails; review before publishing:" >&2
-  grep -rInE "/Users/|@gmail\.com" . >&2 || true
+  grep -rInE "$PATTERN" --exclude-dir=.git --exclude=export-public.sh . >&2 || true
 fi
 git init -q -b main
 git add -A

@@ -97,7 +97,7 @@ class MoreFormatsTests(unittest.TestCase):
         self.assertEqual(fmt, "venmo")
         self.assertEqual([(r.date, r.amount_cents, r.description) for r in rows], [
             ("2026-10-03", -4500, "Payment to Alex Kim: dinner"),
-            ("2026-10-09", 6000, "Payment from Sam Lee: concert tix"),
+            ("2026-10-09", 6000, "Payment from Sam Park: concert tix"),
             ("2026-10-10", -6000, "Balance transfer (Standard Transfer)"),
         ])  # pending row dropped
 
@@ -119,7 +119,7 @@ class MoreFormatsTests(unittest.TestCase):
         self.assertEqual(cat["VENMO DES:PAYMENT ID:XXXXX45 INDN:JANE DOE CO ID:XXXXX WEB"], "Transfer")
         self.assertEqual(cat["Balance transfer (Standard Transfer)"], "Transfer")
         self.assertEqual(cat["Payment to Alex Kim: dinner"], "Dining")        # judged by its note
-        self.assertEqual(cat["Payment from Sam Lee: concert tix"], "Entertainment")
+        self.assertEqual(cat["Payment from Sam Park: concert tix"], "Entertainment")
         self.assertEqual(cat["WHOLEFDS MKT 10234"], "Groceries")
         self.assertEqual(cat["NOODLE BAR 0042"], "Dining")  # Amex "Restaurant-Restaurant"
         oct_ = an.monthly_cashflow(conn)[-1]
@@ -174,7 +174,7 @@ class SimpleFINTests(unittest.TestCase):
             sf("American Express", "High Yield Savings Account (1113)"),
             sf("American Express", "Blue Cash Everyday\u00ae (2008)"),
             sf("Fidelity Investments", "Individual (4318)"),
-            sf("Fidelity Investments", "ACTIVISION BLIZZARD 401(K) PLAN (1039)"),
+            sf("Fidelity Investments", "ACME CORP 401(K) PLAN (1039)"),
             sf("Charles Schwab US", "Roth Contributory IRA ...654"),
         ]}
         existing = [

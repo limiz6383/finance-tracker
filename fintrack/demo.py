@@ -28,6 +28,57 @@ DEMO_NOTES = """## Life right now
 MARKER = ".fintrack-demo"
 
 
+# A sample answer, written by hand for the demo, so the Invest tab shows every feature with no Claude and no
+# network. It is run through the same checker as a real answer. It is not market analysis.
+DEMO_ADVICE = {
+    "headline": "Sample: move $2,000 of MSFT into your Roth this week; it is most of what you own once unvested RSUs count.",
+    "market_view": {
+        "summary": "Sample text for the demo. A real run reads current news and sources every claim; this one is canned.",
+        "points": [{"text": "Example point: the Fed held rates at its last meeting",
+                    "source": "https://www.federalreserve.gov/newsevents/pressreleases.htm"}]},
+    "themes": [
+        {"name": "AI infrastructure spending", "stance": "tailwind", "why": "Example: hyperscaler capex guidance keeps rising.",
+         "affects": ["MSFT", "NVDA", "SMH"], "sources": ["https://example.com/capex"]},
+        {"name": "Tariffs on semiconductors", "stance": "watch", "why": "Example: proposed tariffs could hit chip supply chains.",
+         "affects": ["NVDA", "SMH"], "sources": ["https://example.com/tariffs"]}],
+    "suggestions": [
+        {"priority": 1, "action": "sell", "symbol": "MSFT", "account": "EXAMPLE INDIVIDUAL", "amount_usd": 2000,
+         "sleeve": "employer", "timing": "Split over the next 2 months; then sell each vest as it lands", "confidence": "high",
+         "thesis": "MSFT is the biggest holding and your paycheck depends on the same company.",
+         "reasoning": ["Your paycheck and your biggest holding depend on the same company.",
+                       "The next vest adds more of it automatically."],
+         "risks": ["It keeps outperforming and you miss some upside."], "sources": [],
+         "policy_note": "Your policy says no single-stock concentration."},
+        {"priority": 2, "action": "buy", "symbol": "SCHE", "account": "Roth Contributory IRA", "amount_usd": 690,
+         "sleeve": "core", "timing": "Now, inside the Roth (no tax)", "confidence": "high",
+         "thesis": "Closes your emerging-markets target gap.", "reasoning": ["SCHE is 0% against a 15% target."],
+         "risks": ["Emerging-market currencies weaken."], "sources": []},
+        {"priority": 3, "action": "buy", "symbol": "SMH", "amount_usd": 1200, "sleeve": "satellite",
+         "timing": "Spread over 3 months", "trigger": "Add more if it closes back above its 200-day average",
+         "confidence": "medium", "thesis": "Satellite exposure to chips through a diversified ETF.",
+         "reasoning": ["AI capex is an earnings tailwind."], "risks": ["Tariffs on chips."],
+         "sources": ["https://example.com/capex"]}],
+    "recovery_outlook": [
+        {"symbol": "NVDA", "outlook": "possible",
+         "why": "Example: below your cost, but the AI spending cycle is intact. Rate worries are the main drag.",
+         "watch": "Next earnings date, and whether it holds its 200-day average.", "sources": ["https://example.com/nvda"]}],
+    "not_doing": ["Selling NVDA at a loss: your rules wait for a recovery. See the outlook above."],
+}
+
+
+def _demo_advice(dest: Path, conn) -> None:
+    from . import advisor, market, portfolio as pf
+    config = pf.load_config(dest / "portfolio.json")
+    saved, market.CACHE = market.CACHE, dest / "market"  # the synthetic prices, never the network
+    try:
+        facts = advisor.build_facts(conn, config, dest / "positions")
+    finally:
+        market.CACHE = saved
+    advice = advisor.validate(advisor.parse(json.dumps(DEMO_ADVICE)), facts)
+    advisor.save({"generated_at": date.today().isoformat() + "T09:00:00", "web": False, "facts": facts, "advice": advice},
+                 dest / "reports")
+
+
 def _demo_prices(cache: Path) -> None:
     """Synthetic daily prices, labeled as such, so the advisor's trend numbers work offline.
     Used only for today; after that the real feeds are tried first."""
@@ -93,5 +144,6 @@ def build(dest: Path) -> Path:
                                "debt_cents": int(now["debt_cents"] * (1.25 - 0.08 * i)), "accounts": [1]},
                         date=(today - timedelta(days=back)).isoformat())
     record_snapshot(conn, now)
+    _demo_advice(dest, conn)
     conn.close()
     return dest
