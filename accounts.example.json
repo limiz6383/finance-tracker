@@ -4,7 +4,6 @@
     {"name": "chase-sapphire", "kind": "credit",    "format": "chase-credit",  "match": ["chase*activity*", "*sapphire*"], "simplefin": ["chase", "sapphire"]},
     {"name": "bofa-checking",  "kind": "checking",  "format": "bofa-checking", "match": ["stmt*.csv", "*bofa*", "*bank of america*"], "simplefin": ["bank of america", "checking"]},
     {"name": "amex",           "kind": "credit",    "format": "amex",          "match": ["activity*.csv", "*amex*"], "simplefin": ["american express"]},
-    {"name": "bilt",           "kind": "credit",                               "match": ["*bilt*"]},
     {"name": "venmo",          "kind": "checking",  "format": "venmo",         "match": ["venmostatement*", "*venmo*"]},
     {"name": "fidelity",       "kind": "retirement","format": "fidelity",      "match": ["accounts_history*", "history_for_account*", "*fidelity*"], "simplefin": ["fidelity"]}
   ]

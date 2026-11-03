@@ -300,14 +300,14 @@ class ProfileTests(unittest.TestCase):
         conn = loaded()
         with tempfile.TemporaryDirectory() as d:
             notes = Path(d) / "me.md"
-            notes.write_text("- Saving for a trip to Japan in March, about $3,000")
+            notes.write_text("- Saving for a trip in March, about $3,000")
             text = profile.build(conn, months=6, notes_path=notes, portfolio_config={}, positions_dir=Path(d))
         conn.close()
         self.assertIn("## Cash flow (3 months, 2026-07 to 2026-09)", text)  # partial October left out
         self.assertIn("Average monthly spending: $2,270.59", text)
         self.assertIn("Dining is running high: $240.00 vs usual $60.00", text)
         self.assertIn("NETFLIX.COM: $15.49 every ~31 days", text)
-        self.assertIn("Saving for a trip to Japan", text)
+        self.assertIn("Saving for a trip in March", text)
 
     def test_ask_prompt_exists_and_forbids_invented_numbers(self):
         prompt = (Path(__file__).parent.parent / "scripts" / "ask-system-prompt.md").read_text()
@@ -330,6 +330,14 @@ class DemoTests(unittest.TestCase):
             real.mkdir()
             with self.assertRaises(SystemExit):
                 demo.build(real)
+
+    def test_demo_sample_advice_passes_the_checker(self):
+        import tempfile
+        from fintrack import advisor, demo
+        with tempfile.TemporaryDirectory() as d:
+            advice = advisor.load_latest(demo.build(Path(d) / "demo") / "reports")["advice"]
+        self.assertTrue(advice["suggestions"])
+        self.assertEqual([c for s in advice["suggestions"] for c in s["checks"]], [])
 
 
 class AnalysisTests(unittest.TestCase):

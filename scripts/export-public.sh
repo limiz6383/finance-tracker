@@ -1,17 +1,28 @@
 #!/bin/bash
 # Make a clean, single-commit copy of the tool (no git history) to publish as a new repo.
 # Usage: scripts/export-public.sh [target-dir]   (default: ../fintrack-public)
+# Personal words to block (your name, username, employer, email...) go one per line in
+# private/publish-blocklist.txt, which is gitignored; the export stops if any of them appear.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+src="$PWD"
 dest="${1:-../fintrack-public}"
 [ -e "$dest" ] && { echo "$dest already exists; pick another folder." >&2; exit 1; }
 mkdir -p "$dest"
-git ls-files -z | xargs -0 -I{} cp --parents {} "$dest" 2>/dev/null || git ls-files -z | rsync -a --from0 --files-from=- . "$dest"
+# PLAN.md is a personal build log, not part of the tool.
+git ls-files | grep -Ev '^PLAN\.md$' | rsync -a --files-from=- . "$dest"
 cd "$dest"
-PATTERN="/Users/|@gmail\.com|@icloud\.com|@outlook\.com|@yahoo\.com"
-if grep -rIlE "$PATTERN" --exclude-dir=.git --exclude=export-public.sh . >/dev/null 2>&1; then
-  echo "Found personal-looking paths or emails; review before publishing:" >&2
-  grep -rInE "$PATTERN" --exclude-dir=.git --exclude=export-public.sh . >&2 || true
+patterns='/Users/|/home/[a-z]|@gmail\.com|@icloud\.com|@outlook\.com|@yahoo\.com'
+if [ -f "$src/private/publish-blocklist.txt" ]; then
+  extra=$(grep -v '^[[:space:]]*$' "$src/private/publish-blocklist.txt" | sed 's/[][.*^$()+?{}|\\]/\\&/g' | paste -sd'|' - || true)
+  [ -n "$extra" ] && patterns="$patterns|$extra"
+fi
+scan() { grep -rIiE "$patterns" --exclude-dir=.git --exclude=export-public.sh --exclude=test_public_ready.py . "$@"; }
+if scan -l >/dev/null 2>&1; then
+  echo "Found personal-looking text; fix it in the source repo and export again:" >&2
+  scan -n >&2 || true
+  cd "$src" && rm -rf "$dest"
+  exit 1
 fi
 git init -q -b main
 git add -A

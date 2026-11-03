@@ -16,7 +16,7 @@ FIXTURES = ROOT / "tests" / "fixtures"
 DEMO_NOTES = """## Life right now
 - Rent a one-bedroom alone; paid on the 1st, payday on the 1st.
 ## Goals
-- Trip to Japan in March, about $3,000.
+- Trip with friends in March, about $3,000.
 ## Rules I want to hold myself to
 - Wait 48 hours before any non-essential purchase over $200.
 - Keep at least 6 months of expenses in savings.
@@ -27,56 +27,61 @@ DEMO_NOTES = """## Life right now
 
 MARKER = ".fintrack-demo"
 
-
-# A sample answer, written by hand for the demo, so the Invest tab shows every feature with no Claude and no
-# network. It is run through the same checker as a real answer. It is not market analysis.
-DEMO_ADVICE = {
-    "headline": "Sample: move $2,000 of MSFT into your Roth this week; it is most of what you own once unvested RSUs count.",
-    "market_view": {
-        "summary": "Sample text for the demo. A real run reads current news and sources every claim; this one is canned.",
-        "points": [{"text": "Example point: the Fed held rates at its last meeting",
-                    "source": "https://www.federalreserve.gov/newsevents/pressreleases.htm"}]},
-    "themes": [
-        {"name": "AI infrastructure spending", "stance": "tailwind", "why": "Example: hyperscaler capex guidance keeps rising.",
-         "affects": ["MSFT", "NVDA", "SMH"], "sources": ["https://example.com/capex"]},
-        {"name": "Tariffs on semiconductors", "stance": "watch", "why": "Example: proposed tariffs could hit chip supply chains.",
-         "affects": ["NVDA", "SMH"], "sources": ["https://example.com/tariffs"]}],
+# What a review looks like, written offline for the demo: no news was searched, and every number
+# comes from the demo facts. It still goes through the same checker as a real run.
+SAMPLE_ADVICE = {
+    "headline": "Put $690 into SCHE this month to bring emerging markets back to its 15% target.",
+    "market_view": {"summary": "Sample review for the demo, made offline with no news search. A real run "
+                               "summarizes the rates, inflation and policy news that matter for your holdings here, "
+                               "each point linked to its source.", "points": []},
+    "themes": [],
     "suggestions": [
-        {"priority": 1, "action": "sell", "symbol": "MSFT", "account": "EXAMPLE INDIVIDUAL", "amount_usd": 2000,
-         "sleeve": "employer", "timing": "Split over the next 2 months; then sell each vest as it lands", "confidence": "high",
-         "thesis": "MSFT is the biggest holding and your paycheck depends on the same company.",
-         "reasoning": ["Your paycheck and your biggest holding depend on the same company.",
-                       "The next vest adds more of it automatically."],
-         "risks": ["It keeps outperforming and you miss some upside."], "sources": [],
-         "policy_note": "Your policy says no single-stock concentration."},
-        {"priority": 2, "action": "buy", "symbol": "SCHE", "account": "Roth Contributory IRA", "amount_usd": 690,
-         "sleeve": "core", "timing": "Now, inside the Roth (no tax)", "confidence": "high",
-         "thesis": "Closes your emerging-markets target gap.", "reasoning": ["SCHE is 0% against a 15% target."],
-         "risks": ["Emerging-market currencies weaken."], "sources": []},
-        {"priority": 3, "action": "buy", "symbol": "SMH", "amount_usd": 1200, "sleeve": "satellite",
-         "timing": "Spread over 3 months", "trigger": "Add more if it closes back above its 200-day average",
-         "confidence": "medium", "thesis": "Satellite exposure to chips through a diversified ETF.",
-         "reasoning": ["AI capex is an earnings tailwind."], "risks": ["Tariffs on chips."],
-         "sources": ["https://example.com/capex"]}],
+        {"priority": 1, "action": "rebalance", "symbol": "SCHE", "amount_usd": 690, "sleeve": "core",
+         "timing": "This month, as one purchase", "confidence": "high",
+         "thesis": "SCHE is 15 points under its target, and new cash closes the gap without selling anything.",
+         "reasoning": ["SCHE is 0.0% vs a 15% target; $690.00 to buy to get back (portfolio drift).",
+                       "$5,812.20 of cash is above your emergency fund and planned expenses."],
+         "risks": ["Emerging markets can lag for years. This keeps the mix you chose; it is not a call on returns."],
+         "sources": [], "policy_note": ""},
+        {"priority": 2, "action": "watch", "symbol": "ACME", "sleeve": "employer",
+         "timing": "Decide before the 2027-03-15 vest", "confidence": "medium",
+         "thesis": "Plan to sell part of each ACME vest: unvested shares are 57.0% of your investments, over your 15% cap.",
+         "reasoning": ["ACME unvested is $20,000.00, 57.0% of investments including unvested.",
+                       "Your paycheck already depends on the same company."],
+         "risks": ["If you expect to leave before vesting, the unvested shares may never be yours."],
+         "sources": [], "policy_note": ""},
+        {"priority": 3, "action": "add", "symbol": "SCHA", "amount_usd": 150, "sleeve": "core",
+         "timing": "Split over 3 months", "trigger": "Only once SCHA closes back above its 50-day average",
+         "confidence": "low",
+         "thesis": "SCHA is 3.3 points under target, but it is in a downtrend, so add slowly.",
+         "reasoning": ["SCHA is 21.7% vs a 25% target; $150.00 to buy to get back.",
+                       "SCHA is in a downtrend: below its 50- and 200-day averages."],
+         "risks": ["Small caps can keep falling; splitting the buy limits the cost of being early."],
+         "sources": [], "policy_note": ""},
+    ],
     "recovery_outlook": [
-        {"symbol": "NVDA", "outlook": "possible",
-         "why": "Example: below your cost, but the AI spending cycle is intact. Rate worries are the main drag.",
-         "watch": "Next earnings date, and whether it holds its 200-day average.", "sources": ["https://example.com/nvda"]}],
-    "not_doing": ["Selling NVDA at a loss: your rules wait for a recovery. See the outlook above."],
+        {"symbol": "NVDA", "outlook": "unclear",
+         "why": "It is 25% below what you paid in the demo data. A real run weighs its trend, its sector and the news; "
+                "this offline sample doesn't guess.",
+         "watch": "Whether it gets back above its 200-day average.", "sources": []},
+    ],
+    "not_doing": ["Selling NVDA at a 25% loss: your rules avoid loss sales unless it is employer stock.",
+                  "Adding more sector or single-stock picks: they are already 34.4% of investments vs a 20% cap."],
 }
 
 
-def _demo_advice(dest: Path, conn) -> None:
-    from . import advisor, market, portfolio as pf
-    config = pf.load_config(dest / "portfolio.json")
-    saved, market.CACHE = market.CACHE, dest / "market"  # the synthetic prices, never the network
-    try:
-        facts = advisor.build_facts(conn, config, dest / "positions")
-    finally:
-        market.CACHE = saved
-    advice = advisor.validate(advisor.parse(json.dumps(DEMO_ADVICE)), facts)
-    advisor.save({"generated_at": date.today().isoformat() + "T09:00:00", "web": False, "facts": facts, "advice": advice},
-                 dest / "reports")
+def _sample_advice(conn, dest: Path, config: dict) -> None:
+    from . import advisor, market
+    from . import portfolio as pf
+    rules = advisor.settings(config)
+    held = [p["symbol"] for p in pf.analyze(pf.load_holdings(config, dest / "positions"), config)["positions"]]
+    employer = [str(g["symbol"]).upper() for g in config.get("equity_comp") or [] if g.get("employer", True)]
+    watch = [s.upper() for s in rules["watchlist"]] + list(config.get("targets", {}))
+    snap = market.snapshot(held + [s for s in employer if s not in held],
+                           [s for s in dict.fromkeys(watch) if s not in held], cache_dir=dest / "market")
+    facts = advisor.build_facts(conn, config, dest / "positions", market_snapshot=snap)
+    advisor.save({"generated_at": date.today().isoformat() + "T09:00:00", "web": False, "facts": facts,
+                  "advice": advisor.validate(SAMPLE_ADVICE, facts)}, dest / "reports")
 
 
 def _demo_prices(cache: Path) -> None:
@@ -89,7 +94,7 @@ def _demo_prices(cache: Path) -> None:
     today = date.today()
     days = [today - timedelta(days=i) for i in range(500, -1, -1)]
     days = [d for d in days if d.weekday() < 5]
-    syms = {"MSFT": (400, .22), "NVDA": (150, .05), "FXAIX": (200, .14), "SCHX": (25, .14), "SCHF": (20, .08),
+    syms = {"ACME": (120, .12), "MSFT": (400, .22), "NVDA": (150, .05), "FXAIX": (200, .14), "SCHX": (25, .14), "SCHF": (20, .08),
             "SCHA": (26, .06), "SCHE": (30, .1), "SMH": (250, .3), "ITA": (150, .18)}
     syms.update({s: (100, rng.uniform(-.1, .3)) for s in list(market.SECTORS) + list(market.BENCHMARKS) if s not in syms})
     cache.mkdir(parents=True, exist_ok=True)
@@ -144,6 +149,6 @@ def build(dest: Path) -> Path:
                                "debt_cents": int(now["debt_cents"] * (1.25 - 0.08 * i)), "accounts": [1]},
                         date=(today - timedelta(days=back)).isoformat())
     record_snapshot(conn, now)
-    _demo_advice(dest, conn)
+    _sample_advice(conn, dest, config)
     conn.close()
     return dest
