@@ -13,11 +13,12 @@ mkdir -p "$dest"
 git ls-files | grep -Ev '^PLAN\.md$' | rsync -a --files-from=- . "$dest"
 cd "$dest"
 patterns='/Users/|/home/[a-z]|@gmail\.com|@icloud\.com|@outlook\.com|@yahoo\.com'
-if [ -f "$src/private/publish-blocklist.txt" ]; then
-  extra=$(grep -v '^[[:space:]]*$' "$src/private/publish-blocklist.txt" | sed 's/[][.*^$()+?{}|\\]/\\&/g' | paste -sd'|' - || true)
-  [ -n "$extra" ] && patterns="$patterns|$extra"
-fi
-scan() { grep -rIiE "$patterns" --exclude-dir=.git --exclude=export-public.sh --exclude=test_public_ready.py . "$@"; }
+words="$src/private/publish-blocklist.txt"
+skip=(--exclude-dir=.git --exclude=export-public.sh --exclude=test_public_ready.py)
+scan() {
+  grep -rIiE "$patterns" "${skip[@]}" . "$@"
+  [ -s "$words" ] && grep -v '^[[:space:]]*$' "$words" | grep -rIiF -f - "${skip[@]}" . "$@"
+}
 if scan -l >/dev/null 2>&1; then
   echo "Found personal-looking text; fix it in the source repo and export again:" >&2
   scan -n >&2 || true
