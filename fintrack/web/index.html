@@ -9,7 +9,7 @@
   color-scheme: light dark;
   --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #6f6d68;
   --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,.10); --wash: rgba(11,11,11,.05);
-  --s1: #2a78d6; --s2: #eb6834; --good: #0ca30c; --warn: #fab219; --crit: #d03b3b; --good-text: #006300;
+  --s1: #2a78d6; --accent: #2470cc; --s2: #eb6834; --good: #0ca30c; --warn: #fab219; --crit: #d03b3b; --good-text: #006300;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -26,19 +26,19 @@ button, select, input, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
 .wrap { max-width: 1480px; margin: 0 auto; padding: 16px; }
 header.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
-header.top h1 { font-size: 18px; margin: 0 8px 0 0; letter-spacing: .2px; }
+header.top h1 { font-size: 22px; margin: 0 8px 0 0; letter-spacing: .2px; }
 .spacer { flex: 1; }
 a.btn { color: inherit; text-decoration: none; }
 .btn { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
 .btn:hover { background: var(--wash); }
-.btn.primary { background: var(--s1); border-color: transparent; color: #fff; }
+.btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
 .btn.small { padding: 3px 9px; font-size: 13px; }
 select.btn { padding-right: 6px; }
 .layout { display: block; }
 main { display: grid; gap: 16px; min-width: 0; transition: opacity .15s; }
 main.loading { opacity: .55; }
 .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px; min-width: 0; }
-.card h2 { font-size: 15px; margin: 0; }
+.card h2 { font-size: 19px; margin: 0; }
 .card .head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .card .head .sub { color: var(--ink-2); font-size: 13px; }
 .grid2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
@@ -138,7 +138,7 @@ header.top { position: sticky; top: 0; z-index: 10; background: var(--page); mar
 /* ask button: floats on every page so it is always one tap away */
 body { padding-bottom: 76px; }
 .ask-fab { position: fixed; right: 20px; bottom: 20px; z-index: 20; border: 0; border-radius: 999px; padding: 12px 20px; cursor: pointer;
-  background: var(--s1); color: #fff; font-weight: 600; font-size: 15px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  background: var(--accent); color: #fff; font-weight: 600; font-size: 15px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 .ask-fab:hover { filter: brightness(1.08); }
 .ask-fab[aria-expanded="true"] { display: none; }
 @media (max-width: 759px) { .ask-fab { bottom: calc(76px + env(safe-area-inset-bottom)); right: 14px; } }
@@ -154,12 +154,12 @@ body { padding-bottom: 76px; }
 .outlook p { margin: 0 0 4px; font-size: 14px; color: var(--ink-2); }
 /* next steps */
 .card.l1 { border-color: var(--s1); }
-.card.l1 h2 { font-size: 18px; }
+.card.l1 h2 { font-size: 22px; }
 .headline { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
 .steps { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
 .step { border: 1px solid var(--ring); border-radius: 10px; padding: 12px; background: var(--page); }
 .step .row1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
-.step .num { width: 22px; height: 22px; border-radius: 50%; background: var(--s1); color: #fff; font-size: 13px; font-weight: 700;
+.step .num { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; font-weight: 700;
   display: inline-grid; place-items: center; flex: none; }
 .step .ttl { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; min-width: 0; }
 .steps > li { min-width: 0; }
@@ -213,7 +213,7 @@ aside.chat.open { transform: none; visibility: visible; transition: transform .2
 .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 25; }
 .chat .msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
 .msg { max-width: 92%; padding: 9px 12px; border-radius: 12px; overflow-wrap: anywhere; }
-.msg.user { align-self: flex-end; background: var(--s1); color: #fff; white-space: pre-wrap; }
+.msg.user { align-self: flex-end; background: var(--accent); color: #fff; white-space: pre-wrap; }
 .msg.bot { align-self: flex-start; background: var(--wash); }
 .msg.err { align-self: flex-start; border: 1px solid var(--crit); }
 .msg p { margin: 0 0 6px; } .msg p:last-child { margin-bottom: 0; }
