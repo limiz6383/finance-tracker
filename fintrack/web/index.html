@@ -144,15 +144,16 @@ body { padding-bottom: 76px; }
 @media (max-width: 759px) { .ask-fab { bottom: calc(76px + env(safe-area-inset-bottom)); right: 14px; } }
 /* will-it-come-back cards */
 .outlooks { display: grid; gap: 10px; }
-.outlook { border: 1px solid var(--ring); border-left: 4px solid var(--axis); border-radius: 8px; padding: 10px 14px; }
-.outlook.likely { border-left-color: var(--good); } .outlook.possible { border-left-color: var(--warn); }
-.outlook.unlikely { border-left-color: var(--crit); }
+.outlook { border: 1px solid var(--ring); border-radius: 8px; padding: 10px 14px; }
+.outlook .verdict::before { content: "●"; margin-right: 6px; color: var(--axis); }
+.outlook.likely .verdict::before { color: var(--good); } .outlook.possible .verdict::before { color: var(--warn); }
+.outlook.unlikely .verdict::before { color: var(--crit); }
 .outlook .oh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 4px; }
 .outlook .sym { font-weight: 700; font-size: 16px; }
 .outlook .verdict { font-size: 13px; color: var(--ink-2); }
 .outlook p { margin: 0 0 4px; font-size: 14px; color: var(--ink-2); }
 /* next steps */
-.card.l1 { border-left: 4px solid var(--s1); }
+.card.l1 { border-color: var(--s1); }
 .card.l1 h2 { font-size: 18px; }
 .headline { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
 .steps { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
