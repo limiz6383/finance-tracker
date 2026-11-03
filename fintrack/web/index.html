@@ -9,13 +9,15 @@
   color-scheme: light dark;
   --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #6f6d68;
   --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,.10); --wash: rgba(11,11,11,.05);
-  --s1: #2a78d6; --accent: #2470cc; --s2: #eb6834; --good: #0ca30c; --warn: #fab219; --crit: #d03b3b; --good-text: #006300;
+  --s1: #2e6a9e; --accent: #1e4e79; --s2: #e0652f; --good: #0ca30c; --warn: #fab219; --crit: #d03b3b; --good-text: #006300;
+  --warn-text: #8a5a00; --tint: color-mix(in srgb, var(--accent) 7%, var(--surface));
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #a09e97;
     --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,.10); --wash: rgba(255,255,255,.06);
-    --s1: #3987e5; --s2: #d95926; --good-text: #0ca30c;
+    --s1: #5b9bd5; --accent: #2f6fa8; --s2: #d95926; --good-text: #0ca30c; --warn-text: #fab219;
+    --tint: color-mix(in srgb, var(--s1) 10%, var(--surface));
   }
 }
 * { box-sizing: border-box; }
@@ -24,9 +26,12 @@ body { margin: 0; background: var(--page); color: var(--ink);
   font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 button, select, input, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+::selection { background: color-mix(in srgb, var(--s1) 28%, transparent); }
+html { accent-color: var(--accent); caret-color: var(--s1); scrollbar-color: var(--axis) transparent; }
+a { text-underline-offset: 2px; }
 .wrap { max-width: 1480px; margin: 0 auto; padding: 16px; }
 header.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
-header.top h1 { font-size: 22px; margin: 0 8px 0 0; letter-spacing: .2px; }
+header.top h1 { font-size: 21px; font-weight: 750; margin: 0 8px 0 0; letter-spacing: -.02em; }
 .spacer { flex: 1; }
 a.btn { color: inherit; text-decoration: none; }
 .btn { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
@@ -38,28 +43,39 @@ select.btn { padding-right: 6px; }
 main { display: grid; gap: 16px; min-width: 0; transition: opacity .15s; }
 main.loading { opacity: .55; }
 .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px; min-width: 0; }
-.card h2 { font-size: 19px; margin: 0; }
+.card h2 { font-size: 17px; font-weight: 650; margin: 0; }
 .card .head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .card .head .sub { color: var(--ink-2); font-size: 13px; }
 .grid2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 760px) { .grid2 { grid-template-columns: 1fr 1fr; } }
-.kpis { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kpis { display: grid; gap: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--surface);
+  border: 1px solid var(--ring); border-radius: 12px; overflow: hidden; }
 @media (min-width: 760px) { .kpis { grid-template-columns: 1.6fr 1fr 1fr 1fr; } }
-.kpi { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+.kpi { background: none; border: 0; border-top: 1px solid var(--grid); border-radius: 0; padding: 14px 16px; min-width: 0; }
+.kpi:nth-child(odd):not(.hero) { border-left: 1px solid var(--grid); }
+.kpi.hero { border-top: 0; }
 .kpi .lbl { color: var(--ink-2); font-size: 13px; }
-.kpi .val { font-size: 26px; font-weight: 600; margin: 2px 0; overflow-wrap: anywhere; }
+.kpi .val { font-size: 24px; font-weight: 600; margin: 2px 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .kpi.hero { grid-column: 1 / -1; }
 button.kpi { font: inherit; color: inherit; text-align: left; width: 100%; cursor: pointer; position: relative; }
 button.kpi:hover { background: var(--wash); }
-button.kpi[aria-expanded="true"] { border-color: var(--s1); box-shadow: 0 0 0 1px var(--s1); }
-button.kpi:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+button.kpi[aria-expanded="true"] { background: var(--wash); box-shadow: inset 0 -2px 0 var(--s1); }
+button.kpi:focus-visible { outline: 2px solid var(--s1); outline-offset: -2px; }
 .kpi .lbl { padding-right: 64px; }
-.kpi .more { position: absolute; top: 12px; right: 14px; color: var(--muted); font-size: 12px; }
+.kpi .more { position: absolute; top: 14px; right: 14px; color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 3px; }
+.ico-i { flex: none; }
+.kpi .note { display: inline-flex; align-items: center; gap: 4px; }
+.kpi .note.up svg { color: var(--good-text); } .kpi .note.down svg { color: var(--crit); }
+.kpi-warn { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 16px;
+  border-top: 1px solid var(--grid); font-size: 13px; background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.kpi-warn svg { color: var(--warn-text); }
+.kpi-warn > span { flex: 1 1 200px; }
+.kpi-warn .btn { margin-left: auto; }
 #kpi-detail h3 { font-size: 14px; margin: 14px 0 6px; }
 #kpi-detail h3:first-child { margin-top: 0; }
 #kpi-detail .skipped { color: var(--muted); }
-@media (min-width: 760px) { .kpi.hero { grid-column: auto; } }
-.kpi.hero .val { font-size: clamp(30px, 3.6vw, 48px); line-height: 1.1; white-space: nowrap; }
+@media (min-width: 760px) { .kpi.hero { grid-column: auto; } .kpi { border-top: 0; } .kpi:not(.hero) { border-left: 1px solid var(--grid); } }
+.kpi.hero .val { font-size: clamp(32px, 3.6vw, 46px); line-height: 1.1; white-space: nowrap; letter-spacing: -.025em; }
 .kpi .note { color: var(--ink-2); font-size: 13px; }
 .muted { color: var(--ink-2); }
 .empty { color: var(--ink-2); padding: 8px 0; }
@@ -84,6 +100,7 @@ th { color: var(--ink-2); font-weight: 500; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tablewrap { max-height: 320px; overflow: auto; }
 .rows { display: grid; gap: 4px; }
+.disclaim { margin: 0 0 4px; font-size: 13px; color: var(--ink-2); }
 .banner { background: var(--wash); border: 1px solid var(--ring); border-radius: 10px; padding: 8px 12px; font-size: 13px; color: var(--ink-2); }
 .need { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--grid); }
 .need:first-child { border-top: 0; }
@@ -103,12 +120,12 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .target-tick { position: absolute; top: -3px; width: 2px; height: 18px; background: var(--ink); border-radius: 1px; }
 .insights { display: grid; gap: 10px; }
 .insight { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
-.insight .tag { font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--ink-2); min-width: 74px; }
-.insight .tag .g { margin-right: 4px; }
-.insight .tag.good .g { color: var(--good); } .insight .tag.watch .g { color: var(--warn); } .insight .tag.note .g { color: var(--s1); }
+.insight .tag { font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--ink-2); min-width: 74px; display: inline-flex; align-items: flex-start; gap: 5px; padding-top: 2px; }
+.insight .tag svg { margin-top: 1px; }
+.insight .tag.good svg { color: var(--good-text); } .insight .tag.watch { color: var(--warn-text); } .insight .tag.note svg { color: var(--s1); }
 .insight .ttl { font-weight: 600; }
 .insight .det { color: var(--ink-2); font-size: 14px; }
-.flag { font-size: 12px; font-weight: 600; margin-left: 6px; }
+.flag { font-size: 12px; font-weight: 600; margin-left: 6px; color: var(--warn-text); display: inline-flex; align-items: center; gap: 3px; vertical-align: -2px; }
 /* tabs and navigation */
 .panel { display: grid; gap: 16px; } .panel[hidden] { display: none; }
 .mw { display: contents; } .mw[hidden] { display: none; }
@@ -131,7 +148,7 @@ header.top { position: sticky; top: 0; z-index: 10; background: var(--page); mar
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); justify-content: space-around; }
   .tab { flex: 1; min-height: 56px; display: grid; justify-items: center; align-content: center; gap: 2px; padding: 4px; font-size: 12px; }
   .tab .ico { display: block; font-size: 18px; line-height: 1; }
-  .tab[aria-selected="true"], .tab[aria-expanded="true"] { box-shadow: inset 0 2px 0 var(--s1); }
+  .tab[aria-selected="true"], .tab[aria-expanded="true"] { background: none; color: var(--s1); box-shadow: inset 0 2px 0 var(--s1); border-radius: 0; }
   header.top { gap: 8px; } header.top h1 { flex: 1 0 auto; }
   .card .head { flex-wrap: wrap; }
 }
@@ -144,30 +161,33 @@ body { padding-bottom: 76px; }
 @media (max-width: 759px) { .ask-fab { bottom: calc(76px + env(safe-area-inset-bottom)); right: 14px; } }
 /* will-it-come-back cards */
 .outlooks { display: grid; gap: 10px; }
-.outlook { border: 1px solid var(--ring); border-radius: 8px; padding: 10px 14px; }
-.outlook .verdict::before { content: "●"; margin-right: 6px; color: var(--axis); }
-.outlook.likely .verdict::before { color: var(--good); } .outlook.possible .verdict::before { color: var(--warn); }
-.outlook.unlikely .verdict::before { color: var(--crit); }
+.outlook { border-top: 1px solid var(--grid); padding: 10px 0 2px; }
+.outlook:first-child { border-top: 0; padding-top: 0; }
+.outlook .verdict svg { color: var(--muted); }
+.outlook.likely .verdict svg { color: var(--good-text); } .outlook.possible .verdict svg { color: var(--warn-text); }
+.outlook.unlikely .verdict svg { color: var(--crit); }
 .outlook .oh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 4px; }
 .outlook .sym { font-weight: 700; font-size: 16px; }
-.outlook .verdict { font-size: 13px; color: var(--ink-2); }
+.outlook .verdict { font-size: 13px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 5px; }
 .outlook p { margin: 0 0 4px; font-size: 14px; color: var(--ink-2); }
 /* next steps */
-.card.l1 { border-color: var(--s1); }
-.card.l1 h2 { font-size: 22px; }
-.headline { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
-.steps { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
-.step { border: 1px solid var(--ring); border-radius: 10px; padding: 12px; background: var(--page); }
+.card.l1 { background: var(--tint); border-color: color-mix(in srgb, var(--s1) 30%, var(--ring)); padding: 20px; }
+.card.l1 h2 { font-size: 22px; font-weight: 700; letter-spacing: -.015em; }
+.headline { font-size: 18px; font-weight: 600; line-height: 1.35; margin: 0 0 14px; max-width: 65ch; text-wrap: balance; }
+.steps { display: grid; gap: 0; list-style: none; margin: 0; padding: 0; }
+.step { border-top: 1px solid color-mix(in srgb, var(--s1) 18%, var(--grid)); padding: 14px 0; }
+.steps > .step:first-child { border-top: 0; padding-top: 4px; }
 .step .row1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
 .step .num { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; font-weight: 700;
   display: inline-grid; place-items: center; flex: none; }
 .step .ttl { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; min-width: 0; }
 .steps > li { min-width: 0; }
-.step .why { margin: 4px 0 0; color: var(--ink-2); }
-.step .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.step .why { margin: 4px 0 0; color: var(--ink-2); max-width: 70ch; }
+.step.numbered .why, .step.numbered .acts, .step.numbered details { margin-left: 32px; }
+.step .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .step.done .ttl { text-decoration: line-through; color: var(--muted); }
 .chip { font-size: 12px; border: 1px solid var(--ring); border-radius: 12px; padding: 1px 8px; color: var(--ink-2); overflow-wrap: anywhere; }
-.chip.warn { border-color: var(--warn); color: var(--ink); background: color-mix(in srgb, var(--warn) 18%, transparent); }
+.chip.warn { border-color: transparent; color: var(--ink); background: color-mix(in srgb, var(--warn) 22%, transparent); }
 .chip.when { color: var(--ink); font-weight: 600; }
 .step details { margin-top: 8px; font-size: 14px; }
 .step summary { cursor: pointer; color: var(--s1); font-size: 13px; }
@@ -209,7 +229,8 @@ aside.chat { display: flex; flex-direction: column; position: fixed; top: 0; rig
   width: min(440px, 100%); border-radius: 12px 0 0 12px; box-shadow: -8px 0 32px rgba(0,0,0,.18);
   transform: translateX(105%); visibility: hidden; transition: transform .2s, visibility 0s .2s; }
 aside.chat.open { transform: none; visibility: visible; transition: transform .2s; }
-@media (max-width: 759px) { aside.chat { border-radius: 0; padding-bottom: calc(16px + 64px + env(safe-area-inset-bottom)); } }
+@media (max-width: 759px) { aside.chat { border-radius: 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .chat .head { flex-wrap: nowrap; } .chat .head h2 { font-size: 17px; flex: 1; min-width: 0; } .chat .head .spacer { display: none; } }
 .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 25; }
 .chat .msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
 .msg { max-width: 92%; padding: 9px 12px; border-radius: 12px; overflow-wrap: anywhere; }
@@ -236,7 +257,7 @@ dialog input { background: var(--page); border: 1px solid var(--ring); border-ra
 </head>
 <body>
 <div class="wrap">
-  <button class="ask-fab" id="open-chat" type="button" aria-expanded="false" aria-controls="chat" aria-label="Ask a question about your finances">Ask a question</button>
+  <button class="ask-fab" id="open-chat" type="button" aria-expanded="false" aria-controls="chat" aria-label="Ask a question about your finances" title="Ask a question (press /)">Ask a question</button>
   <header class="top">
     <h1>fintrack</h1>
     <nav class="tabs" role="tablist" aria-label="Sections" id="tabs">
@@ -267,7 +288,7 @@ dialog input { background: var(--page); border: 1px solid var(--ring); border-ra
       <section class="card" id="kpi-detail" aria-live="polite" hidden></section>
       <section class="card l1" id="card-steps-home" aria-labelledby="steps-home-h">
         <div class="head"><h2 id="steps-home-h">Your next steps</h2><span class="sub" id="steps-home-sub"></span></div>
-        <div id="steps-home"></div>
+        <div id="steps-home"><p class="muted">Loading your plan…</p></div>
       </section>
       <section class="card" id="card-insights">
         <div class="head"><h2>Heads up</h2><span class="sub" id="ins-sub"></span></div>
@@ -284,9 +305,9 @@ dialog input { background: var(--page); border: 1px solid var(--ring); border-ra
         <div class="head"><h2 id="steps-h">Next steps</h2><span class="sub" id="adv-sub"></span><span class="spacer"></span>
           <label class="muted" style="font-size:13px"><input type="checkbox" id="adv-web" checked> include news</label>
           <button class="btn small primary" id="adv-run" type="button">Get new advice</button></div>
-        <p class="banner" id="adv-disclaimer">Informational only, not financial advice. Ideas to research, not orders.</p>
+        <p class="disclaim" id="adv-disclaimer">Informational only, not financial advice. Ideas to research, not orders.</p>
         <div id="adv-status" class="muted" aria-live="polite" style="margin:8px 0"></div>
-        <div id="steps-full"></div>
+        <div id="steps-full"><p class="muted">Loading your plan…</p></div>
       </section>
       <section class="card adv" id="card-advisor">
         <div class="head"><h2>Your portfolio</h2><span class="sub" id="pf-sub"></span></div>
@@ -324,7 +345,7 @@ dialog input { background: var(--page); border: 1px solid var(--ring); border-ra
   </div>
 
   <div class="scrim" id="scrim" hidden></div>
-  <aside class="card chat" id="chat" aria-label="Chat" role="dialog" aria-modal="false">
+  <aside class="card chat" id="chat" aria-label="Chat" role="dialog" aria-modal="true">
     <div class="head"><h2>Ask about your money</h2><span class="spacer"></span>
       <button class="btn small" id="new-chat" type="button">New chat</button>
       <button class="btn small" id="close-chat" type="button" aria-label="Close chat">Close</button></div>
@@ -393,6 +414,20 @@ function sv(tag, attrs, ...kids) {
   for (const kid of kids) if (kid != null) n.append(kid);
   return n;
 }
+const ICONS = {
+  up: "M12 19V5M5 12l7-7 7 7", down: "M12 5v14M5 12l7 7 7-7", check: "M5 12.5l4.5 4.5L19 7",
+  alert: "M12 3l9.5 17h-19zM12 10v4M12 17.5v.01", info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8v.01",
+  chevDown: "M6 9l6 6 6-6", chevUp: "M6 15l6-6 6 6", minus: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12h8",
+  x: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9l6 6M15 9l-6 6",
+};
+function ico(name, size = 14) {
+  return sv("svg", { class: "ico-i", viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: "currentColor",
+    "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }, sv("path", { d: ICONS[name] }));
+}
+const LEVEL_ICON = { watch: "alert", good: "check", note: "info" };
+const titleCase = t => t.toLowerCase().replace(/(^|[\s/&-])(\S)/g, (m, a, c) => a + c.toUpperCase());
+const cadence = d => d <= 8 ? "Weekly" : d >= 13 && d <= 16 ? "Every 2 weeks" : d >= 27 && d <= 35 ? "Monthly"
+  : d >= 85 && d <= 95 ? "Quarterly" : d >= 355 && d <= 375 ? "Yearly" : `Every ~${d} days`;
 const f2 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const f0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const fc = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
@@ -540,17 +575,19 @@ function barChart(host, months, aria) {
 function renderKpis(s) {
   const n = s.networth, h = s.net_worth_history, k = $("#kpis");
   const known = n.accounts.length > 0 || n.investments_cents > 0;
-  let note = "Add balances to see this";
+  let note = "Add balances to see this", dir = null;
   if (known && h.length >= 2) {
     const d = n.net_worth_cents - h[0].net_worth_cents;
-    note = `${d >= 0 ? "▲ Up" : "▼ Down"} ${usd0(Math.abs(d))} since ${dayLabel(h[0].date)}`;
+    dir = d >= 0 ? "up" : "down";
+    note = `${d >= 0 ? "Up" : "Down"} ${usd0(Math.abs(d))} since ${dayLabel(h[0].date)}`;
   } else if (known) note = "History builds up as you refresh each day";
   const tile = (key, cls, label, value, sub) => {
     const open = state.kpi === key;
     const b = el("button", { class: "kpi " + cls, type: "button", "aria-expanded": String(open), "aria-controls": "kpi-detail",
                              title: "Show the breakdown" },
-      el("span", { class: "more", text: open ? "Hide ▴" : "Details ▾" }),
-      el("div", { class: "lbl", text: label }), el("div", { class: "val", text: value }), el("div", { class: "note", text: sub }));
+      el("span", { class: "more", "aria-hidden": "true" }, open ? "Hide" : "Details", ico(open ? "chevUp" : "chevDown", 12)),
+      el("div", { class: "lbl", text: label }), el("div", { class: "val", text: value }),
+      el("div", { class: "note" + (key === "net" && dir ? " " + dir : "") }, key === "net" && dir ? ico(dir, 13) : null, sub));
     b.addEventListener("click", () => { state.kpi = open ? null : key; renderKpis(state.s); });
     return b;
   };
@@ -560,6 +597,10 @@ function renderKpis(s) {
     tile("cash", "", "Cash and savings", usd0(n.cash_cents), `${n.accounts.filter(a => a.kind === "checking" || a.kind === "savings").length} accounts`),
     tile("inv", "", "Investments", usd0(n.investments_cents), invSub),
     tile("debt", "", "Debt", usd0(n.debt_cents), n.debt_cents ? "owed on cards" : "none recorded"));
+  const miss = n.missing_balances.length;
+  if (miss) k.append(el("div", { class: "kpi-warn" }, ico("alert"),
+    el("span", { text: `${miss} account${miss === 1 ? " has" : "s have"} no balance yet, so net worth leaves ${miss === 1 ? "it" : "them"} out.` }),
+    el("button", { class: "btn small", type: "button", text: "Update balances", onclick: () => $("#open-balances").click() })));
   renderKpiDetail(s);
 }
 
@@ -622,8 +663,8 @@ function renderNetWorth(s) {
 
 function renderInsights(s) {
   const row = i => el("div", { class: "insight" },
-    el("div", { class: "tag " + i.level }, el("span", { class: "g", text: i.level === "watch" ? "▲" : i.level === "good" ? "✓" : "●" }),
-      i.level === "watch" ? "Heads up" : i.level === "good" ? "Good" : "Note"),
+    el("div", { class: "tag " + i.level }, ico(LEVEL_ICON[i.level] || "info"),
+      i.level === "watch" ? "Watch" : i.level === "good" ? "Good" : "Note"),
     el("div", {}, el("div", { class: "ttl", text: i.title }), el("div", { class: "det", text: i.detail })));
   const watch = s.insights.filter(i => i.level === "watch"), rest = s.insights.filter(i => i.level !== "watch");
   const kids = watch.slice(0, 3).map(row);
@@ -702,13 +743,13 @@ function renderRecurring(s) {
   const r = s.recurring, host = $("#recurring");
   $("#rec-sub").textContent = r.length ? `about ${usd0(r.reduce((a, x) => a + x.annual_cents, 0))} a year` : "";
   host.replaceChildren(r.length ? dataTable(["Merchant", "Each", "Every", "Per year"],
-    r.slice(0, 12).map(x => [x.merchant.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()), usd(x.typical_cents), `~${x.cadence_days}d`, usd0(x.annual_cents)]))
+    r.slice(0, 12).map(x => [titleCase(x.merchant), usd(x.typical_cents), cadence(x.cadence_days), usd0(x.annual_cents)]))
     : el("p", { class: "empty", text: "None detected yet. It needs at least 3 regular charges from a merchant." }));
 }
 function renderMerchants(s) {
   const m = s.top_merchants, host = $("#merchants");
   $("#mer-sub").textContent = s.month ? monthName(s.month) : "";
-  host.replaceChildren(m.length ? dataTable(["Merchant", "Spent", "Times"], m.map(x => [x.merchant.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()), usd0(x.cents), String(x.count)]))
+  host.replaceChildren(m.length ? dataTable(["Merchant", "Spent", "Times"], m.map(x => [titleCase(x.merchant), usd0(x.cents), String(x.count)]))
     : el("p", { class: "empty", text: "No spending this month." }));
 }
 
@@ -729,7 +770,7 @@ function renderPortfolio(s) {
         el("span", { class: "target-tick", style: `left:calc(${d.target_pct / max * 100}% - 1px)`, title: `target ${d.target_pct}%` }));
       return el("div", { class: "row static" }, el("span", { class: "name", text: d.symbol }), track,
         el("span", { class: "amt" }, `${d.actual_pct}%`, el("span", { text: `target ${d.target_pct}%` }),
-          out ? el("span", { class: "flag", style: "color:var(--ink)", text: "▲ outside band" }) : null));
+          out ? el("span", { class: "flag" }, ico("alert", 12), "outside band") : null));
     });
     kids.push(el("div", { class: "rows" }, ...rows),
       el("p", { class: "muted", style: "margin:6px 0 14px;font-size:13px", text: `Tick = target. Band is +/-${p.rebalance_band_pp} points. Measured on ${usd0(p.targets_total_cents)}.` }));
@@ -965,6 +1006,13 @@ $("#close-chat").addEventListener("click", closeChat);
 $("#scrim").addEventListener("click", closeChat);
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && $("#chat").classList.contains("open")) closeChat();
+  if (e.key === "Tab" && $("#chat").classList.contains("open")) {
+    const f = [...$("#chat").querySelectorAll("button:not([disabled]), textarea")];
+    const first = f[0], last = f[f.length - 1];
+    if (!$("#chat").contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
   if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); openChat(); }
 });
 
@@ -1005,9 +1053,9 @@ function stepCard(st, n, opts = {}) {
     acts.append(el("button", { class: "btn small", type: "button", text: "Ask about this",
       onclick: () => openChat(`Walk me through "${st.title}". Why this, why now, and what could go wrong?`) }));
   }
-  return el("li", { class: "step" + (st.status !== "open" ? " done" : "") },
+  return el("li", { class: "step" + (st.status !== "open" ? " done" : "") + (opts.heldBack ? "" : " numbered") },
     el("div", { class: "row1" },
-      opts.heldBack ? null : el("span", { class: "num", "aria-hidden": "true", text: st.status === "open" ? String(n) : "✓" }),
+      opts.heldBack ? null : el("span", { class: "num", "aria-hidden": "true" }, st.status === "open" ? String(n) : ico("check", 13)),
       el("span", { class: "ttl", text: st.title }),
       st.when ? el("span", { class: "chip when", text: st.when }) : null,
       st.warnings ? el("span", { class: "chip warn", text: `${st.warnings} check${st.warnings > 1 ? "s" : ""} to review` }) : null,
@@ -1017,12 +1065,12 @@ function stepCard(st, n, opts = {}) {
     acts, det);
 }
 
-function choreCard(c) {
+function choreCard(c, here) {
   return el("li", { class: "step" },
     el("div", { class: "row1" }, el("span", { class: "ttl", text: c.title })),
     el("p", { class: "why", text: c.why }),
     el("div", { class: "acts" },
-      c.target ? el("button", { class: "btn small primary", type: "button", text: "Go", onclick: () => goTab(c.target) }) : null,
+      c.target && c.target !== here ? el("button", { class: "btn small primary", type: "button", text: "Go", onclick: () => goTab(c.target) }) : null,
       c.key.startsWith("chore:vest") ? null : el("button", { class: "btn small", type: "button", text: "Not now", onclick: () => setStep(c.key, "dismissed") })));
 }
 
@@ -1044,7 +1092,7 @@ function renderSteps() {
       el("span", { class: "muted", text: latest ? `Nothing needs action from the ${plan.advice_date} review.` : "Run a review to get your first suggestions." }),
       el("button", { class: "btn small primary", type: "button", text: latest ? "Get new advice" : "Run your first review", onclick: runAdvice })));
   }
-  if (plan.chores.length) home.push(el("ul", { class: "steps", style: "margin-top:10px" }, ...plan.chores.slice(0, 2).map(choreCard)));
+  if (plan.chores.length) home.push(el("ul", { class: "steps", style: "margin-top:10px" }, ...plan.chores.slice(0, 2).map(c => choreCard(c, "home"))));
   if (plan.open.length > 3 || plan.held_back.length || plan.done.length)
     home.push(el("button", { class: "btn small", type: "button", style: "margin-top:10px", text: `See all (${plan.open.length} open)`, onclick: () => goTab("invest") }));
   $("#steps-home-sub").textContent = latest ? `from your ${plan.advice_date} review` : "";
@@ -1055,7 +1103,7 @@ function renderSteps() {
   if (plan.headline) full.push(el("p", { class: "headline", text: plan.headline }));
   if (plan.open.length) full.push(el("ol", { class: "steps" }, ...plan.open.map((st, i) => stepCard(st, i + 1))));
   else full.push(el("p", { class: "empty", text: latest ? "Nothing open. Everything from this review is done or dismissed." : "Click \"Get new advice\" to have Claude research the news and suggest your next moves. It takes a few minutes." }));
-  if (plan.chores.length) full.push(el("h3", { style: "font-size:14px;margin:14px 0 6px", text: "Housekeeping" }), el("ul", { class: "steps" }, ...plan.chores.map(choreCard)));
+  if (plan.chores.length) full.push(el("h3", { style: "font-size:14px;margin:14px 0 6px", text: "Housekeeping" }), el("ul", { class: "steps" }, ...plan.chores.map(c => choreCard(c, "invest"))));
   if (plan.done.length) full.push(el("details", { class: "more-list" }, el("summary", { text: `Done or dismissed (${plan.done.length})` }),
     el("ol", { class: "steps", style: "margin-top:8px" }, ...plan.done.map(st => stepCard(st, 0)))));
   if (plan.held_back.length) full.push(el("details", { class: "more-list" }, el("summary", { text: `Held back because a check failed (${plan.held_back.length})` }),
@@ -1107,7 +1155,7 @@ function renderAdvisor() {
     const sigs = live.signals;
     if (sigs.length) {
       const row = sg => el("div", { class: "insight" },
-        el("span", { class: "tag " + sg.level }, el("span", { class: "g", text: "●" }), sg.level === "watch" ? "Heads up" : "Note"),
+        el("span", { class: "tag " + sg.level }, ico(LEVEL_ICON[sg.level] || "info"), sg.level === "watch" ? "Watch" : "Note"),
         el("div", {}, el("div", { class: "ttl", text: sg.title }), el("div", { class: "det", text: sg.detail })));
       kids.push(el("h3", { text: "What the numbers show" }), el("div", { class: "insights" }, ...sigs.slice(0, 3).map(row)));
       if (sigs.length > 3) kids.push(disclosure(`${sigs.length - 3} more`, el("div", { class: "insights" }, ...sigs.slice(3).map(row))));
@@ -1139,7 +1187,8 @@ function renderAdvisor() {
     if (ro.length) kids.push(el("h3", { text: "Down right now: will they come back?" }),
       el("div", { class: "outlooks" }, ...ro.map(r => el("div", { class: "outlook " + (r.outlook || "unclear") },
         el("div", { class: "oh" }, el("span", { class: "sym", text: r.symbol }),
-          el("span", { class: "verdict", text: verdictText[r.outlook] || "Too early to say" })),
+          el("span", { class: "verdict" }, ico({ likely: "up", possible: "minus", unlikely: "x" }[r.outlook] || "info", 13),
+            verdictText[r.outlook] || "Too early to say")),
         el("p", { text: r.why }),
         r.watch ? el("p", { style: "font-size:13px" }, el("strong", { text: "Watch: " }), r.watch) : null,
         sources(r.sources)))));
