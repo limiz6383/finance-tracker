@@ -80,7 +80,7 @@ needs a one-time token that only that page has. Chat needs Claude Code installed
 The **Import statement** button uploads a CSV/OFX/QFX file from your computer (routed to the right account by
 `data/accounts.json`, like `import-dir`), so you don't have to use the folder at all.
 
-PDF-only statements (Bilt, for example) work too: choose the PDF with the same button. Claude Code reads it, you
+PDF-only statements work too: choose the PDF with the same button. Claude Code reads it, you
 see the transactions in a preview (with a check against the totals printed on the statement), and nothing is saved
 until you click Import. The PDF's contents go to Anthropic through Claude Code, like the chat; use a CSV if you'd rather not.
 
@@ -129,7 +129,7 @@ python3 -m fintrack simplefin-claim <setup token>   # saves access to data/simpl
 python3 -m fintrack sync                            # lists any accounts still unmapped
 ```
 
-Venmo and Bilt can't be pulled automatically. For those, install the month-end helper:
+Some accounts (Venmo, for example) can't be pulled automatically. For those, install the month-end helper:
 
 ```sh
 bash scripts/install-monthly.sh    # macOS: reminder on the 1st at 9:00, and auto-import of anything dropped in data/inbox
@@ -138,7 +138,7 @@ bash scripts/install-monthly.sh    # macOS: reminder on the 1st at 9:00, and aut
 If Venmo emails you the monthly statement as a CSV, `bash scripts/install-mail-rule.sh` installs a script for a
 Mail rule that saves it into `data/inbox` for you (needs the Mail app; the steps to create the rule are printed).
 
-On the 1st you get a notification and the inbox folder opens; download last month's Venmo and Bilt CSVs
+On the 1st you get a notification and the inbox folder opens; download last month's CSVs for those accounts
 into it and they import on their own. If the jobs don't run and your repo is in Desktop or Documents,
 macOS may be blocking them: give `/bin/bash` Full Disk Access in System Settings, or move the repo.
 
@@ -224,7 +224,6 @@ your own accounts are tagged `Transfer` and left out of income and spending.
 
 Tests: `python3 -m unittest discover -s tests`
 
-See [PLAN.md](PLAN.md) for what's next.
 
 
 **Card payments are never double counted.** A payment out of checking and the matching credit on a card are both `Transfer`. Known wording is caught by rules; anything else is paired by equal amount within 7 days (checking/savings out, card in), only for rows with no category yet.
