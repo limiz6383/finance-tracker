@@ -7,6 +7,9 @@ on:
       - '.github/workflows/ios-ipa.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-ipa:
     runs-on: macos-15
@@ -22,6 +25,7 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
+            CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER \
             build
 
       - name: Package IPA
@@ -36,3 +40,40 @@ jobs:
           name: Fintrack-ipa
           path: Fintrack.ipa
           retention-days: 30
+
+      - name: Publish rolling release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create ios-latest --title "fintrack iOS (latest)" --notes "Unsigned fintrack IPA for AltStore/Sideloadly. AltStore source feed: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/altstore-source.json" 2>/dev/null || true
+          gh release upload ios-latest Fintrack.ipa --clobber
+
+      - name: Update AltStore source feed
+        run: |
+          SIZE=$(stat -f%z Fintrack.ipa)
+          DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          jq -n             --arg repo "${{ github.repository }}"             --arg date "$DATE"             --arg build "$GITHUB_RUN_NUMBER"             --argjson size "$SIZE"             '{
+              name: "fintrack",
+              identifier: "com.limiz6383.fintrack",
+              apps: [{
+                name: "fintrack",
+                bundleIdentifier: "com.limiz6383.fintrack",
+                developerName: "limiz6383",
+                localizedDescription: "Local-first personal finance tracker: spending, budgets, investments, AI coach. 100% on-device.",
+                iconURL: "https://github.com/limiz6383.png",
+                tintColor: "34C759",
+                versions: [{
+                  version: "1.0.0",
+                  buildVersion: $build,
+                  date: $date,
+                  downloadURL: "https://github.com/\($repo)/releases/download/ios-latest/Fintrack.ipa",
+                  size: $size,
+                  minOSVersion: "17.0"
+                }]
+              }]
+            }' > altstore-source.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add altstore-source.json
+          git diff --cached --quiet || git commit -m "Update AltStore source feed (build $GITHUB_RUN_NUMBER) [skip ci]"
+          git push origin HEAD:${{ github.ref_name }}
