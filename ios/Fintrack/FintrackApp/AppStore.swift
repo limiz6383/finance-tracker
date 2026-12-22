@@ -313,7 +313,14 @@ public final class AppStore {
                 for merchant in merchants {
                     guard let raw = mapping[merchant],
                           let cat = cats.first(where: { $0.caseInsensitiveCompare(raw) == .orderedSame }) else { continue }
-                    _ = try? Categorizer.rememberMerchant(db, merchant: merchant, category: cat)
+                    // The user may have assigned this merchant manually while Claude was
+                    // responding — their explicit choice wins over the stale batch.
+                    let alreadyAssigned = ((try? db.query(
+                        "SELECT 1 FROM merchant_categories WHERE merchant = ?",
+                        params: [merchant]
+                    ) { _ in true }) ?? []).isEmpty == false
+                    if alreadyAssigned { continue }
+                    _ = try? Categorizer.rememberMerchant(db, merchant: merchant, category: cat, source: "ai")
                     applied += 1
                 }
                 refreshAll()

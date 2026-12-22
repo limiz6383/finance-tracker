@@ -249,7 +249,7 @@ public enum AnthropicClient {
         let reply = decoded.content.compactMap(\.text).joined(separator: "\n")
         // Tolerate ```json fences around the object.
         var jsonText = reply.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let start = jsonText.firstIndex(of: "{"), let end = jsonText.lastIndex(of: "}") {
+        if let start = jsonText.firstIndex(of: "{"), let end = jsonText.lastIndex(of: "}"), start <= end {
             jsonText = String(jsonText[start...end])
         }
         guard let jsonData = jsonText.data(using: .utf8),
