@@ -171,18 +171,27 @@ public enum PortfolioEngine {
         var remainingBudget = monthlyInvestBudget
         for d in portfolio.targetDrift where d.outsideBand && d.rebalanceCents > 5_000 {
             let id = "rebalance-\(d.symbol)"
-            // A step the user already dismissed or completed must not consume the cash that
-            // funds the remaining purchases.
-            let isOpen = (savedStatuses[id] ?? .open) == .open
+            // Dismissed steps never happened, so they must not consume cash. Done steps did:
+            // the money is spent even though the balance won't reflect it until the next sync,
+            // so they still consume cash here or it gets recommended twice.
+            let status = savedStatuses[id] ?? .open
+            let consumes = status != .dismissed
+            let isOpen = status == .open
+            // Buys are funded with new cash, which grows the portfolio total: closing the gap
+            // exactly takes gap / (1 - targetShare), not the naive pre-deposit gap.
+            let targetShare = d.targetPct / 100.0
+            let needCents = targetShare < 1.0
+                ? Int64((Double(d.rebalanceCents) / (1.0 - targetShare)).rounded())
+                : d.rebalanceCents
             let buyCents: Int64
             if remainingCash > 0 {
-                buyCents = min(d.rebalanceCents, remainingCash)
-                if isOpen { remainingCash -= buyCents }
+                buyCents = min(needCents, remainingCash)
+                if consumes { remainingCash -= buyCents }
             } else if remainingBudget > 0 {
-                buyCents = min(d.rebalanceCents, remainingBudget)
-                if isOpen { remainingBudget -= buyCents }
+                buyCents = min(needCents, remainingBudget)
+                if consumes { remainingBudget -= buyCents }
             } else if !isOpen {
-                buyCents = d.rebalanceCents  // display-only: not consuming anything anyway
+                buyCents = needCents  // display-only: not consuming anything anyway
             } else {
                 continue  // no investable cash and no investing budget left: nothing to buy with
             }
