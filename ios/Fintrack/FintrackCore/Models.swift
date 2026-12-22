@@ -199,6 +199,47 @@ public struct Holding: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
+public enum RiskTolerance: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
+    case conservative
+    case moderate
+    case growth
+    case aggressive
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .conservative: return "Conservative"
+        case .moderate: return "Moderate"
+        case .growth: return "Growth"
+        case .aggressive: return "Aggressive"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .conservative: return "Capital preservation; low tolerance for drops"
+        case .moderate: return "Balanced growth with steady risk control"
+        case .growth: return "Long-term growth; comfortable with 20%+ dips"
+        case .aggressive: return "Maximum long-term growth; high volatility OK"
+        }
+    }
+}
+
+public struct PlannedExpense: Identifiable, Codable, Equatable, Hashable, Sendable {
+    public var id: UUID
+    public var title: String
+    public var targetDate: String      // YYYY-MM-DD or YYYY-MM
+    public var amountCents: Int64
+
+    public init(id: UUID = UUID(), title: String, targetDate: String, amountCents: Int64) {
+        self.id = id
+        self.title = title
+        self.targetDate = targetDate
+        self.amountCents = amountCents
+    }
+}
+
 public struct PortfolioConfig: Codable, Equatable, Sendable {
     public var targets: [String: Double]           // symbol -> target pct (0..100)
     public var assetClasses: [String: String]      // symbol -> asset class label
@@ -206,18 +247,102 @@ public struct PortfolioConfig: Codable, Equatable, Sendable {
     public var emergencyFundMonths: Double         // default 6.0
     public var singleStockMaxPct: Double           // default 10.0
 
+    // Personal finance goals & advisor rules
+    public var primaryGoal: String                 // e.g. "Build long-term wealth"
+    public var riskTolerance: RiskTolerance        // default .moderate
+    public var horizonYears: Int                   // default 15
+    public var investShareOfSurplus: Double        // 0.0...1.0, default 0.5
+    public var longTermOnly: Bool                  // default true
+    public var plannedExpenses: [PlannedExpense]   // upcoming large expenses
+    public var spendingRules: [String]             // personal guardrails
+
     public init(
         targets: [String: Double] = [:],
         assetClasses: [String: String] = [:],
         rebalanceBandPP: Double = 5.0,
         emergencyFundMonths: Double = 6.0,
-        singleStockMaxPct: Double = 10.0
+        singleStockMaxPct: Double = 10.0,
+        primaryGoal: String = "",
+        riskTolerance: RiskTolerance = .moderate,
+        horizonYears: Int = 15,
+        investShareOfSurplus: Double = 0.5,
+        longTermOnly: Bool = true,
+        plannedExpenses: [PlannedExpense] = [],
+        spendingRules: [String] = []
     ) {
         self.targets = targets
         self.assetClasses = assetClasses
         self.rebalanceBandPP = rebalanceBandPP
         self.emergencyFundMonths = emergencyFundMonths
         self.singleStockMaxPct = singleStockMaxPct
+        self.primaryGoal = primaryGoal
+        self.riskTolerance = riskTolerance
+        self.horizonYears = horizonYears
+        self.investShareOfSurplus = investShareOfSurplus
+        self.longTermOnly = longTermOnly
+        self.plannedExpenses = plannedExpenses
+        self.spendingRules = spendingRules
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case targets, assetClasses, rebalanceBandPP, emergencyFundMonths, singleStockMaxPct
+        case primaryGoal, riskTolerance, horizonYears, investShareOfSurplus, longTermOnly
+        case plannedExpenses, spendingRules
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.targets = try c.decodeIfPresent([String: Double].self, forKey: .targets) ?? [:]
+        self.assetClasses = try c.decodeIfPresent([String: String].self, forKey: .assetClasses) ?? [:]
+        self.rebalanceBandPP = try c.decodeIfPresent(Double.self, forKey: .rebalanceBandPP) ?? 5.0
+        self.emergencyFundMonths = try c.decodeIfPresent(Double.self, forKey: .emergencyFundMonths) ?? 6.0
+        self.singleStockMaxPct = try c.decodeIfPresent(Double.self, forKey: .singleStockMaxPct) ?? 10.0
+        self.primaryGoal = try c.decodeIfPresent(String.self, forKey: .primaryGoal) ?? ""
+        self.riskTolerance = try c.decodeIfPresent(RiskTolerance.self, forKey: .riskTolerance) ?? .moderate
+        self.horizonYears = try c.decodeIfPresent(Int.self, forKey: .horizonYears) ?? 15
+        self.investShareOfSurplus = try c.decodeIfPresent(Double.self, forKey: .investShareOfSurplus) ?? 0.5
+        self.longTermOnly = try c.decodeIfPresent(Bool.self, forKey: .longTermOnly) ?? true
+        self.plannedExpenses = try c.decodeIfPresent([PlannedExpense].self, forKey: .plannedExpenses) ?? []
+        self.spendingRules = try c.decodeIfPresent([String].self, forKey: .spendingRules) ?? []
+    }
+
+    public var isConfigured: Bool {
+        !primaryGoal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+        !targets.isEmpty ||
+        !plannedExpenses.isEmpty ||
+        !spendingRules.isEmpty
+    }
+
+    /// Total planned expenses falling within the next `withinMonths` months (or undated).
+    public func upcomingPlannedExpensesCents(referenceDate: Date = Date(), withinMonths: Int = 12) -> Int64 {
+        let cal = Calendar(identifier: .gregorian)
+        guard let horizon = cal.date(byAdding: .month, value: withinMonths, to: referenceDate) else {
+            return plannedExpenses.reduce(0) { $0 + max(0, $1.amountCents) }
+        }
+        let fullFmt = DateFormatter()
+        fullFmt.dateFormat = "yyyy-MM-dd"
+        fullFmt.locale = Locale(identifier: "en_US_POSIX")
+        let ymFmt = DateFormatter()
+        ymFmt.dateFormat = "yyyy-MM"
+        ymFmt.locale = Locale(identifier: "en_US_POSIX")
+
+        var total: Int64 = 0
+        for exp in plannedExpenses where exp.amountCents > 0 {
+            let trimmed = exp.targetDate.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                total += exp.amountCents
+                continue
+            }
+            if let parsed = fullFmt.date(from: trimmed) ?? ymFmt.date(from: trimmed) {
+                if parsed >= cal.startOfDay(for: referenceDate) && parsed <= horizon {
+                    total += exp.amountCents
+                }
+            } else {
+                // Non-ISO label like "Next spring" — include conservatively
+                total += exp.amountCents
+            }
+        }
+        return total
     }
 }
 

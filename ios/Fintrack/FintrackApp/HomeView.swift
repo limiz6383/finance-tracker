@@ -6,10 +6,82 @@ struct HomeView: View {
     @Binding var showSettings: Bool
     @State private var showBalanceSheet = false
     @State private var showImportSheet = false
+    @State private var showCoachSheet = false
+    @State private var showGoalsSheet = false
 
     var body: some View {
         NavigationStack {
             List {
+                // Financial Coach onboarding prompt
+                if !store.hasCompletedGoalOnboarding && !store.dismissedCoachBanner {
+                    Section {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .top) {
+                                Image(systemName: "sparkles")
+                                    .font(.title3)
+                                    .foregroundStyle(.tint)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Meet your Financial Coach")
+                                        .font(.subheadline.weight(.semibold))
+                                    Text("Have a 2-minute conversation to figure out your current financial goal, cash buffer, and investing rules.")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button {
+                                    store.dismissedCoachBanner = true
+                                } label: {
+                                    Image(systemName: "xmark")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            HStack(spacing: 10) {
+                                Button {
+                                    showCoachSheet = true
+                                } label: {
+                                    Text("Start Conversation")
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+
+                                Button("Edit Manually") {
+                                    showGoalsSheet = true
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                } else if !store.portfolioConfig.primaryGoal.isEmpty {
+                    Section {
+                        Button {
+                            showGoalsSheet = true
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "target")
+                                    .foregroundStyle(.tint)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Current Goal")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    Text(store.portfolioConfig.primaryGoal)
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(2)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption)
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
+                    }
+                }
+
                 // Demo mode pill
                 if store.useDemoData {
                     Section {
@@ -189,6 +261,14 @@ struct HomeView: View {
             }
             .sheet(isPresented: $showImportSheet) {
                 StatementImportSheet()
+                    .environment(store)
+            }
+            .sheet(isPresented: $showCoachSheet) {
+                CoachOnboardingView()
+                    .environment(store)
+            }
+            .sheet(isPresented: $showGoalsSheet) {
+                GoalsSettingsView()
                     .environment(store)
             }
         }

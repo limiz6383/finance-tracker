@@ -3,6 +3,7 @@ import SwiftUI
 struct AskView: View {
     @Environment(AppStore.self) private var store
     @Binding var showSettings: Bool
+    @State private var showCoachSheet = false
     @State private var draft = ""
 
     private let suggestions = [
@@ -129,11 +130,18 @@ struct AskView: View {
                         Button("Clear") { store.chatMessages.removeAll() }
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { showCoachSheet = true } label: {
+                        Label("Coach", systemImage: "sparkles")
+                    }
                     Button { showSettings = true } label: {
                         Image(systemName: "gearshape")
                     }
                 }
+            }
+            .sheet(isPresented: $showCoachSheet) {
+                CoachOnboardingView()
+                    .environment(store)
             }
         }
     }

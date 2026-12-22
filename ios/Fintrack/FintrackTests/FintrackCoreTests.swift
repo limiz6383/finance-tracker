@@ -244,5 +244,126 @@ final class FintrackCoreTests: XCTestCase {
         XCTAssertEqual(fromWrapped[0].symbol, "SCHD")
         XCTAssertEqual(fromWrapped[0].valueCents, 10_100)
     }
+
+    // MARK: - Structured Goals & Financial Coach
+
+    func testPortfolioConfigBackwardCompatibleDecodingAndPlannedExpenses() throws {
+        // Legacy portfolio.json missing the new goal fields must still decode cleanly
+        let legacyJSON = """
+        {"targets": {"VTI": 80, "VXUS": 20}, "assetClasses": {}, "rebalanceBandPP": 4.0, "emergencyFundMonths": 5.0, "singleStockMaxPct": 12.0}
+        """
+        let decoded = try JSONDecoder().decode(PortfolioConfig.self, from: Data(legacyJSON.utf8))
+        XCTAssertEqual(decoded.targets["VTI"], 80)
+        XCTAssertEqual(decoded.emergencyFundMonths, 5.0)
+        XCTAssertEqual(decoded.riskTolerance, .moderate)
+        XCTAssertEqual(decoded.horizonYears, 15)
+        XCTAssertEqual(decoded.investShareOfSurplus, 0.5)
+        XCTAssertTrue(decoded.plannedExpenses.isEmpty)
+
+        // Planned expenses reserve cash alongside emergency fund in signals
+        var cfg = PortfolioConfig(
+            emergencyFundMonths: 3.0,
+            plannedExpenses: [PlannedExpense(title: "Japan trip", targetDate: "", amountCents: 400_000)]
+        )
+        cfg.primaryGoal = "Save for trip and grow index funds"
+        let cashflow = [
+            CashflowMonth(month: "2026-10", incomeCents: 600_000, spendingCents: 300_000),
+            CashflowMonth(month: "2026-11", incomeCents: 600_000, spendingCents: 300_000),
+            CashflowMonth(month: "2026-12", incomeCents: 600_000, spendingCents: 300_000)
+        ]
+        // Emergency fund = 3 * $3,000 = $9,000; planned = $4,000 -> total reserve = $13,000.
+        // With $10,000 cash, buffer should be short by $3,000 (not showing a $1,000 surplus!).
+        let nw = NetWorthSummary(
+            cashCents: 1_000_000, investmentsCents: 0, debtCents: 0, netWorthCents: 1_000_000,
+            investmentsSource: "none", accounts: [], missingBalances: []
+        )
+        let emptyPortfolio = PortfolioSummary(
+            totalCents: 0, totalCostBasisCents: 0, holdings: [], assetClassMix: [],
+            targetDrift: [], outsideBand: [], rebalanceBandPP: 5.0
+        )
+        let signals = PortfolioEngine.computeSignals(portfolio: emptyPortfolio, netWorth: nw, cashflow: cashflow, config: cfg)
+        XCTAssertTrue(signals.contains(where: { $0.id == "cash-low" }))
+        XCTAssertFalse(signals.contains(where: { $0.id == "cash-surplus" }))
+    }
+
+    func testGoalCoachParsesAIPlanTagAndStripsJSON() throws {
+        let raw = """
+        Awesome — you have a clear plan to keep 6 months of cash while investing 70% of your surplus.
+
+        <coach_plan>
+        ```json
+        {
+          "summary": "Build index portfolio while saving for a 2027 trip.",
+          "primaryGoal": "Grow index investments steadily",
+          "riskTolerance": "growth",
+          "horizonYears": 25,
+          "emergencyFundMonths": 6,
+          "investShareOfSurplus": 70,
+          "singleStockMaxPct": 10,
+          "rebalanceBandPP": 5,
+          "longTermOnly": true,
+          "plannedExpenses": [{"title": "Japan trip", "targetDate": "2027-04", "amountDollars": 3500}],
+          "spendingRules": ["Wait 48h on purchases over $200"],
+          "meMarkdown": "## Goals\\n- Grow index investments steadily"
+        }
+        ```
+        </coach_plan>
+        """
+        let parsed = GoalCoachEngine.parseAIResponse(raw)
+        XCTAssertFalse(parsed.visibleMessage.contains("<coach_plan>"))
+        XCTAssertTrue(parsed.visibleMessage.contains("6 months of cash"))
+        let plan = try XCTUnwrap(parsed.extractedPlan)
+        XCTAssertEqual(plan.primaryGoal, "Grow index investments steadily")
+        XCTAssertEqual(plan.riskTolerance, .growth)
+        XCTAssertEqual(plan.horizonYears, 25)
+        XCTAssertEqual(plan.emergencyFundMonths, 6.0)
+        XCTAssertEqual(plan.investShareOfSurplus, 0.7, accuracy: 0.001)
+        XCTAssertEqual(plan.plannedExpenses.count, 1)
+        XCTAssertEqual(plan.plannedExpenses[0].toPlannedExpense().amountCents, 350_000)
+
+        // Applying preserves existing ticker targets while updating goals
+        let existing = PortfolioConfig(targets: ["VTI": 70, "VXUS": 30])
+        let merged = plan.applying(to: existing)
+        XCTAssertEqual(merged.targets, ["VTI": 70, "VXUS": 30])
+        XCTAssertEqual(merged.primaryGoal, "Grow index investments steadily")
+        XCTAssertEqual(merged.plannedExpenses.first?.title, "Japan trip")
+    }
+
+    func testGuidedCoachSessionProducesPlanAndProfile() throws {
+        var session = GoalCoachEngine.GuidedSession()
+        _ = session.advance(with: "Grow long-term investments steadily")
+        _ = session.advance(with: "Salaried, paid twice a month, renting")
+        _ = session.advance(with: "Japan trip $3,500 in 2027-04")
+        _ = session.advance(with: "6 months cash, Growth (20+ yr, OK with drops)")
+        _ = session.advance(with: "Invest 75%, keep 25%")
+        let finalTurn = session.advance(with: "Wait 48h on purchases over $200")
+
+        XCTAssertEqual(session.step, .complete)
+        let plan = try XCTUnwrap(finalTurn.extractedPlan)
+        XCTAssertEqual(plan.primaryGoal, "Grow long-term investments steadily")
+        XCTAssertEqual(plan.riskTolerance, .growth)
+        XCTAssertEqual(plan.horizonYears, 20)
+        XCTAssertEqual(plan.emergencyFundMonths, 6.0)
+        XCTAssertEqual(plan.investShareOfSurplus, 0.75, accuracy: 0.001)
+        XCTAssertEqual(plan.plannedExpenses.count, 1)
+        XCTAssertEqual(plan.plannedExpenses[0].targetDate, "2027-04")
+        XCTAssertEqual(plan.plannedExpenses[0].amountDollars, 3500, accuracy: 0.01)
+        XCTAssertTrue(plan.meMarkdown.contains("Grow long-term investments steadily"))
+
+        // Profile built for Ask includes structured goals & planned expenses
+        let cfg = plan.applying(to: PortfolioConfig())
+        let profile = AnthropicClient.buildProfile(
+            netWorth: NetWorthSummary(cashCents: 0, investmentsCents: 0, debtCents: 0, netWorthCents: 0, investmentsSource: "none", accounts: [], missingBalances: []),
+            cashflow: [],
+            categories: [],
+            recurring: [],
+            portfolio: PortfolioSummary(totalCents: 0, totalCostBasisCents: 0, holdings: [], assetClassMix: [], targetDrift: [], outsideBand: [], rebalanceBandPP: 5.0),
+            config: cfg,
+            notes: plan.meMarkdown
+        )
+        XCTAssertTrue(profile.contains("Structured Goals & Guardrails"))
+        XCTAssertTrue(profile.contains("Grow long-term investments steadily"))
+        XCTAssertTrue(profile.contains("75%"))
+    }
 }
 

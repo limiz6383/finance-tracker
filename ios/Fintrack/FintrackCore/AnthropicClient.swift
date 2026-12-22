@@ -69,6 +69,7 @@ public enum AnthropicClient {
         categories: [CategorySpend],
         recurring: [RecurringCharge],
         portfolio: PortfolioSummary,
+        config: PortfolioConfig = PortfolioConfig(),
         notes: String
     ) -> String {
         var lines: [String] = []
@@ -109,6 +110,28 @@ public enum AnthropicClient {
                 for d in portfolio.targetDrift {
                     lines.append("- \(d.symbol): \(String(format: "%.1f%%", d.actualPct)) vs \(Int(d.targetPct))% target (\(d.outsideBand ? "OUTSIDE BAND" : "ok"))")
                 }
+            }
+        }
+
+        lines.append("\n## Structured Goals & Guardrails")
+        if !config.primaryGoal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            lines.append("- Primary goal: \(config.primaryGoal)")
+        }
+        lines.append("- Risk tolerance: \(config.riskTolerance.displayName) (\(config.horizonYears)-year horizon)")
+        lines.append("- Emergency fund target: \(Int(config.emergencyFundMonths)) months of expenses")
+        lines.append("- Target invest share of monthly surplus: \(Int((config.investShareOfSurplus * 100).rounded()))%")
+        lines.append("- Portfolio guardrails: ±\(Int(config.rebalanceBandPP))pp rebalance band, \(Int(config.singleStockMaxPct))% single-stock cap, long-term gains only: \(config.longTermOnly ? "yes" : "no")")
+        if !config.plannedExpenses.isEmpty {
+            lines.append("- Planned expenses:")
+            for exp in config.plannedExpenses {
+                let dateSuffix = exp.targetDate.isEmpty ? "" : " (\(exp.targetDate))"
+                lines.append("  - \(exp.title): \(MoneyFormatter.format(exp.amountCents))\(dateSuffix)")
+            }
+        }
+        if !config.spendingRules.isEmpty {
+            lines.append("- Personal spending rules:")
+            for rule in config.spendingRules {
+                lines.append("  - \(rule)")
             }
         }
 
@@ -155,6 +178,62 @@ public enum AnthropicClient {
             "max_tokens": 800,
             "system": systemPrompt,
             "messages": messages
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw AnthropicError.emptyResponse
+        }
+        guard (200...299).contains(http.statusCode) else {
+            let errText = String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)"
+            throw AnthropicError.requestFailed(http.statusCode, errText)
+        }
+
+        struct ResponsePayload: Decodable {
+            struct Block: Decodable { let type: String; let text: String? }
+            let content: [Block]
+        }
+        let decoded = try JSONDecoder().decode(ResponsePayload.self, from: data)
+        let reply = decoded.content.compactMap(\.text).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !reply.isEmpty else { throw AnthropicError.emptyResponse }
+        return reply
+    }
+
+    public static func coachTurn(
+        messages: [ChatMessage],
+        systemPrompt: String,
+        apiKey: String
+    ) async throws -> String {
+        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedKey.isEmpty else { throw AnthropicError.missingAPIKey }
+
+        let url = URL(string: "https://api.anthropic.com/v1/messages")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        request.setValue(trimmedKey, forHTTPHeaderField: "x-api-key")
+        request.timeoutInterval = 35
+
+        // Anthropic Messages API requires the conversation to start with a user message.
+        var wireMessages: [[String: String]] = []
+        for msg in messages.suffix(16) {
+            if wireMessages.isEmpty && msg.role == .assistant {
+                // Fold the opening coach greeting as prior context by skipping leading assistant turn
+                continue
+            }
+            wireMessages.append(["role": msg.role.rawValue, "content": msg.text])
+        }
+        if wireMessages.isEmpty {
+            wireMessages.append(["role": "user", "content": "Hi, please help me clarify my financial goals."])
+        }
+
+        let payload: [String: Any] = [
+            "model": "claude-sonnet-4-20250514",
+            "max_tokens": 1200,
+            "system": systemPrompt,
+            "messages": wireMessages
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
 

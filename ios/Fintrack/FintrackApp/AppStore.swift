@@ -51,8 +51,10 @@ public final class AppStore {
     public var nextSteps: [NextStep] = []
     public var isRefreshingPrices: Bool = false
 
-    // Notes & Chat
+    // Notes, Goals & Chat
     public var userNotes: String = ""
+    public var hasCompletedGoalOnboarding: Bool = false
+    public var dismissedCoachBanner: Bool = false
     public var chatMessages: [ChatMessage] = []
     public var isSendingChat: Bool = false
     public var hasAPIKey: Bool = false
@@ -115,6 +117,10 @@ public final class AppStore {
         dataDirectory.appendingPathComponent(useDemoData ? "demo-steps.json" : "steps.json")
     }
 
+    private var onboardingDoneKey: String {
+        useDemoData ? "fintrack.goalOnboardingDone.demo" : "fintrack.goalOnboardingDone.real"
+    }
+
     // MARK: - Database lifecycle
 
     public func loadDatabase() {
@@ -135,6 +141,7 @@ public final class AppStore {
                 loadPortfolioConfig()
             }
             loadStepStatuses()
+            refreshOnboardingStatus()
             refreshAll()
         } catch {
             errorMessage = error.localizedDescription
@@ -344,6 +351,65 @@ public final class AppStore {
         }
     }
 
+    public func updatePortfolioConfig(_ config: PortfolioConfig) {
+        portfolioConfig = config
+        savePortfolioConfig()
+        refreshAll()
+        statusBanner = "Goals & portfolio rules saved."
+    }
+
+    public func markGoalOnboardingComplete() {
+        UserDefaults.standard.set(true, forKey: onboardingDoneKey)
+        hasCompletedGoalOnboarding = true
+    }
+
+    private func refreshOnboardingStatus() {
+        hasCompletedGoalOnboarding = UserDefaults.standard.bool(forKey: onboardingDoneKey)
+    }
+
+    public func applyCoachPlan(_ plan: CoachPlan) {
+        portfolioConfig = plan.applying(to: portfolioConfig)
+        savePortfolioConfig()
+        let cleanedMarkdown = plan.meMarkdown.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !cleanedMarkdown.isEmpty {
+            saveNotes(cleanedMarkdown)
+        }
+        markGoalOnboardingComplete()
+        refreshAll()
+        statusBanner = "Financial plan & goals saved."
+    }
+
+    public func coachFinancialSnapshot() -> (summaryLine: String?, detailedSnapshot: String, hasData: Bool) {
+        let hasData = !accounts.isEmpty || !cashflow.isEmpty || !portfolio.holdings.isEmpty
+        guard hasData else {
+            return (nil, "", false)
+        }
+        let summaryLine = "Net worth \(MoneyFormatter.format(netWorth.netWorthCents)), cash \(MoneyFormatter.format(netWorth.cashCents)), invested \(MoneyFormatter.format(netWorth.investmentsCents))"
+        let detailed = AnthropicClient.buildProfile(
+            netWorth: netWorth,
+            cashflow: cashflow,
+            categories: categories,
+            recurring: recurring,
+            portfolio: portfolio,
+            config: portfolioConfig,
+            notes: ""
+        )
+        return (summaryLine, detailed, true)
+    }
+
+    public func sendCoachTurn(messages: [ChatMessage], forceWrapUp: Bool) async throws -> CoachTurnResponse {
+        let key = KeychainHelper.loadAPIKey() ?? ""
+        let snap = coachFinancialSnapshot()
+        let prompt = GoalCoachEngine.systemPrompt(
+            financialSnapshot: snap.detailedSnapshot,
+            existingNotes: userNotes,
+            existingConfig: portfolioConfig,
+            readyToWrapUp: forceWrapUp
+        )
+        let raw = try await AnthropicClient.coachTurn(messages: messages, systemPrompt: prompt, apiKey: key)
+        return GoalCoachEngine.parseAIResponse(raw)
+    }
+
     private func savePortfolioConfig() {
         if let data = try? JSONEncoder().encode(portfolioConfig) {
             try? data.write(to: portfolioConfigURL)
@@ -398,6 +464,7 @@ public final class AppStore {
                 categories: categories,
                 recurring: recurring,
                 portfolio: portfolio,
+                config: portfolioConfig,
                 notes: userNotes
             )
             let reply = try await AnthropicClient.ask(question: trimmed, history: prior, profile: profile, apiKey: key)

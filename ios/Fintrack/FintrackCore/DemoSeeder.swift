@@ -33,7 +33,19 @@ public enum DemoSeeder {
         ],
         rebalanceBandPP: 5.0,
         emergencyFundMonths: 6.0,
-        singleStockMaxPct: 15.0
+        singleStockMaxPct: 15.0,
+        primaryGoal: "Build long-term index portfolio while keeping 6 months of cash runway",
+        riskTolerance: .growth,
+        horizonYears: 25,
+        investShareOfSurplus: 0.6,
+        longTermOnly: true,
+        plannedExpenses: [
+            PlannedExpense(title: "Trip with friends", targetDate: "2027-03", amountCents: 300_000)
+        ],
+        spendingRules: [
+            "Wait 48 hours before any non-essential purchase over $200.",
+            "Keep at least 6 months of expenses in high-yield savings."
+        ]
     )
 
     public static func seed(_ db: FintrackDatabase) throws {

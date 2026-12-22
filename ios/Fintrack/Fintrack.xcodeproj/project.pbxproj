@@ -13,6 +13,9 @@
 		1DAFA2E5C8A59B142D9820B4 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C7DA2C2C8B67B3E0D7F4A54 /* Models.swift */; };
 		21D6F4F52D7AD70FD234DADD /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B3538986BA481606D5F0EDA /* ContentView.swift */; };
 		22B1F4B5A743B736AE8E16D4 /* PortfolioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28818775214B3F28BABFE1DC /* PortfolioEngine.swift */; };
+		31A4C8D19E2B4F60A1C3E501 /* GoalCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31A4C8D19E2B4F60A1C3E502 /* GoalCoach.swift */; };
+		31A4C8D19E2B4F60A1C3E503 /* GoalsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31A4C8D19E2B4F60A1C3E504 /* GoalsSettingsView.swift */; };
+		31A4C8D19E2B4F60A1C3E505 /* CoachOnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31A4C8D19E2B4F60A1C3E506 /* CoachOnboardingView.swift */; };
 		388BC80041323054867F5890 /* Categorizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E4D76F6662B19EDDD248938 /* Categorizer.swift */; };
 		4626C1240D3698FA4942A169 /* SimpleFINClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A3FBE0A53C77BA24B3F5EDA /* SimpleFINClient.swift */; };
 		695EB40389823A32A88CAEAE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6103C9E4CD738744D540D4C9 /* SettingsView.swift */; };
@@ -48,6 +51,9 @@
 		275F6316AEA2D19F8905E546 /* FintrackApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FintrackApp.swift; sourceTree = "<group>"; };
 		2807587BB80FAD6A102609EE /* Importers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Importers.swift; sourceTree = "<group>"; };
 		28818775214B3F28BABFE1DC /* PortfolioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioEngine.swift; sourceTree = "<group>"; };
+		31A4C8D19E2B4F60A1C3E502 /* GoalCoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalCoach.swift; sourceTree = "<group>"; };
+		31A4C8D19E2B4F60A1C3E504 /* GoalsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsSettingsView.swift; sourceTree = "<group>"; };
+		31A4C8D19E2B4F60A1C3E506 /* CoachOnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachOnboardingView.swift; sourceTree = "<group>"; };
 		3B3538986BA481606D5F0EDA /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		5C7DA2C2C8B67B3E0D7F4A54 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		6103C9E4CD738744D540D4C9 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -84,6 +90,7 @@
 				9E4D76F6662B19EDDD248938 /* Categorizer.swift */,
 				F403BBD5C0DC51E32B0DE4C1 /* Database.swift */,
 				051CEAE653EE1F476C93BA77 /* DemoSeeder.swift */,
+				31A4C8D19E2B4F60A1C3E502 /* GoalCoach.swift */,
 				2807587BB80FAD6A102609EE /* Importers.swift */,
 				5C7DA2C2C8B67B3E0D7F4A54 /* Models.swift */,
 				28818775214B3F28BABFE1DC /* PortfolioEngine.swift */,
@@ -99,8 +106,10 @@
 				91692884CA1A8B7BC008BFF9 /* AppStore.swift */,
 				F46774E2A19857002B5562C8 /* AskView.swift */,
 				CBDFF6696275CAF1BF407FE1 /* Assets.xcassets */,
+				31A4C8D19E2B4F60A1C3E506 /* CoachOnboardingView.swift */,
 				3B3538986BA481606D5F0EDA /* ContentView.swift */,
 				275F6316AEA2D19F8905E546 /* FintrackApp.swift */,
+				31A4C8D19E2B4F60A1C3E504 /* GoalsSettingsView.swift */,
 				BE17AF7C94E3E5CA3D39C314 /* HomeView.swift */,
 				92938ED991927E210BD25063 /* Info.plist */,
 				684317321735D1803124D695 /* InvestView.swift */,
@@ -226,10 +235,13 @@
 				C6E018F1CAC88782F0B4A9E8 /* AppStore.swift in Sources */,
 				750AA586418774AA6EC47298 /* AskView.swift in Sources */,
 				388BC80041323054867F5890 /* Categorizer.swift in Sources */,
+				31A4C8D19E2B4F60A1C3E505 /* CoachOnboardingView.swift in Sources */,
 				21D6F4F52D7AD70FD234DADD /* ContentView.swift in Sources */,
 				B3D3F40866D1DF0D7BAB496A /* Database.swift in Sources */,
 				9D48A4915210BBAA377CA27E /* DemoSeeder.swift in Sources */,
 				98698C2CE8D2AEB2D6AF415D /* FintrackApp.swift in Sources */,
+				31A4C8D19E2B4F60A1C3E501 /* GoalCoach.swift in Sources */,
+				31A4C8D19E2B4F60A1C3E503 /* GoalsSettingsView.swift in Sources */,
 				923AC688C519E4E2FC0107A6 /* HomeView.swift in Sources */,
 				0A93AE79CAB843971E625BAB /* Importers.swift in Sources */,
 				7182CD758FCC811EC63A21D5 /* InvestView.swift in Sources */,

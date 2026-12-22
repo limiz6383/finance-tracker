@@ -3,6 +3,7 @@ import SwiftUI
 struct InvestView: View {
     @Environment(AppStore.self) private var store
     @Binding var showSettings: Bool
+    @State private var showGoalsSheet = false
 
     var body: some View {
         NavigationStack {
@@ -104,7 +105,7 @@ struct InvestView: View {
 
                 // Target allocation drift
                 if !store.portfolio.targetDrift.isEmpty {
-                    Section("Target Allocation (±\(Int(store.portfolio.rebalanceBandPP))pp band)") {
+                    Section {
                         ForEach(store.portfolio.targetDrift) { d in
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
@@ -134,6 +135,24 @@ struct InvestView: View {
                                 }
                             }
                             .padding(.vertical, 2)
+                        }
+                    } header: {
+                        HStack {
+                            Text("Target Allocation (±\(Int(store.portfolio.rebalanceBandPP))pp band)")
+                            Spacer()
+                            Button("Edit") {
+                                showGoalsSheet = true
+                            }
+                            .font(.caption.weight(.semibold))
+                            .textCase(nil)
+                        }
+                    }
+                } else {
+                    Section("Target Allocation & Rules") {
+                        Button {
+                            showGoalsSheet = true
+                        } label: {
+                            Label("Set Target Allocation & Guardrails", systemImage: "target")
                         }
                     }
                 }
@@ -217,6 +236,10 @@ struct InvestView: View {
                         Image(systemName: "gearshape")
                     }
                 }
+            }
+            .sheet(isPresented: $showGoalsSheet) {
+                GoalsSettingsView()
+                    .environment(store)
             }
         }
     }

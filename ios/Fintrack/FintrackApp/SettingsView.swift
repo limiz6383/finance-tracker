@@ -9,6 +9,8 @@ struct SettingsView: View {
     @State private var showPositionsImporter = false
     @State private var showBalanceSheet = false
     @State private var showNotesEditor = false
+    @State private var showGoalsEditor = false
+    @State private var showCoachOnboarding = false
     @State private var apiKeyInput = ""
 
     var body: some View {
@@ -44,11 +46,31 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Your Goals & Principles (me.md)") {
+                Section("Goals & Financial Context") {
+                    Button {
+                        showCoachOnboarding = true
+                    } label: {
+                        Label("Financial Coach Onboarding", systemImage: "sparkles")
+                    }
+
+                    Button {
+                        showGoalsEditor = true
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label("Goals, Targets & Guardrails", systemImage: "target")
+                            if !store.portfolioConfig.primaryGoal.isEmpty {
+                                Text(store.portfolioConfig.primaryGoal)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+
                     Button {
                         showNotesEditor = true
                     } label: {
-                        Label("Edit Goals & Rules", systemImage: "note.text")
+                        Label("Edit Personal Notes (me.md)", systemImage: "note.text")
                     }
                 }
 
@@ -171,6 +193,12 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $showNotesEditor) {
                 NotesEditorSheet().environment(store)
+            }
+            .sheet(isPresented: $showGoalsEditor) {
+                GoalsSettingsView().environment(store)
+            }
+            .sheet(isPresented: $showCoachOnboarding) {
+                CoachOnboardingView().environment(store)
             }
             .fileImporter(
                 isPresented: $showPositionsImporter,
@@ -325,11 +353,19 @@ struct NotesEditorSheet: View {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Cancel") { dismiss() }
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button("Template") {
+                            if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                text = MeTemplate.starterMarkdown
+                            } else {
+                                text += "\n\n" + MeTemplate.starterMarkdown
+                            }
+                        }
                         Button("Save") {
                             store.saveNotes(text)
                             dismiss()
                         }
+                        .fontWeight(.semibold)
                     }
                 }
                 .onAppear {

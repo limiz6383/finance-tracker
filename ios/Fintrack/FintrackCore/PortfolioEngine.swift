@@ -68,19 +68,24 @@ public enum PortfolioEngine {
     ) -> [AdvisorSignal] {
         var signals: [AdvisorSignal] = []
 
-        // 1. Cash above emergency fund
+        // 1. Cash above emergency fund + upcoming planned expenses
         let complete = cashflow.count > 1 ? Array(cashflow.dropLast().suffix(6)) : cashflow
+        let plannedCents = config.upcomingPlannedExpensesCents()
         if !complete.isEmpty {
             let avgSpend = Double(complete.reduce(Int64(0)) { $0 + $1.spendingCents }) / Double(complete.count)
             let emergencyCents = Int64((avgSpend * config.emergencyFundMonths).rounded())
-            let surplus = netWorth.cashCents - emergencyCents
+            let reserveCents = emergencyCents + plannedCents
+            let surplus = netWorth.cashCents - reserveCents
+            let plannedNote = plannedCents > 0
+                ? " + \(MoneyFormatter.format(plannedCents)) reserved for upcoming planned expenses"
+                : ""
             if surplus > 50_000 { // > $500
                 signals.append(AdvisorSignal(
                     id: "cash-surplus",
                     kind: "cash",
                     symbol: nil,
-                    title: "\(MoneyFormatter.format(surplus)) cash above \(Int(config.emergencyFundMonths))-month emergency fund",
-                    detail: "Cash is \(MoneyFormatter.format(netWorth.cashCents)) vs \(MoneyFormatter.format(emergencyCents)) target buffer.",
+                    title: "\(MoneyFormatter.format(surplus)) cash above \(Int(config.emergencyFundMonths))-month emergency fund\(plannedCents > 0 ? " & planned expenses" : "")",
+                    detail: "Cash is \(MoneyFormatter.format(netWorth.cashCents)) vs \(MoneyFormatter.format(emergencyCents)) emergency buffer\(plannedNote).",
                     severity: .good
                 ))
             } else if surplus < 0 {
@@ -88,8 +93,8 @@ public enum PortfolioEngine {
                     id: "cash-low",
                     kind: "cash",
                     symbol: nil,
-                    title: "Emergency fund short by \(MoneyFormatter.format(-surplus))",
-                    detail: "Cash is \(MoneyFormatter.format(netWorth.cashCents)) vs \(MoneyFormatter.format(emergencyCents)) (\(Int(config.emergencyFundMonths)) months of spend).",
+                    title: "Cash buffer short by \(MoneyFormatter.format(-surplus))",
+                    detail: "Cash is \(MoneyFormatter.format(netWorth.cashCents)) vs \(MoneyFormatter.format(reserveCents)) target (\(Int(config.emergencyFundMonths)) months of spend\(plannedNote)).",
                     severity: .watch
                 ))
             }
@@ -150,16 +155,30 @@ public enum PortfolioEngine {
         var steps: [NextStep] = []
         var priority = 1
 
-        // Compute investable cash above emergency fund
+        // Compute investable cash above emergency fund + upcoming planned expenses
         let complete = cashflow.count > 1 ? Array(cashflow.dropLast().suffix(6)) : cashflow
         let avgSpend = complete.isEmpty ? 0.0 : Double(complete.reduce(Int64(0)) { $0 + $1.spendingCents }) / Double(complete.count)
+        let avgNet = complete.isEmpty ? 0.0 : Double(complete.reduce(Int64(0)) { $0 + $1.netCents }) / Double(complete.count)
         let emergencyCents = Int64((avgSpend * config.emergencyFundMonths).rounded())
-        let investableCash = max(Int64(0), netWorth.cashCents - emergencyCents)
+        let plannedCents = config.upcomingPlannedExpensesCents()
+        let reserveCents = emergencyCents + plannedCents
+        let investableCash = max(Int64(0), netWorth.cashCents - reserveCents)
+        let monthlyInvestBudget = max(Int64(0), Int64((avgNet * max(0, min(1, config.investShareOfSurplus))).rounded()))
 
         // Underweight target positions -> buy with new cash
         for d in portfolio.targetDrift where d.outsideBand && d.rebalanceCents > 5_000 {
             let buyCents = investableCash > 0 ? min(d.rebalanceCents, investableCash) : d.rebalanceCents
             let id = "rebalance-\(d.symbol)"
+            let surplusHint: String
+            if investableCash > 0 {
+                let plannedSuffix = plannedCents > 0 ? " and \(MoneyFormatter.format(plannedCents)) in planned expenses" : ""
+                surplusHint = "\(MoneyFormatter.format(investableCash)) of cash is above your \(Int(config.emergencyFundMonths))-month emergency fund\(plannedSuffix)."
+            } else if monthlyInvestBudget > 0 {
+                let pct = Int((config.investShareOfSurplus * 100).rounded())
+                surplusHint = "Direct your monthly investable surplus (~\(MoneyFormatter.format(monthlyInvestBudget))/mo at \(pct)% of surplus) to close the gap without selling."
+            } else {
+                surplusHint = "Use incoming monthly surplus to close the gap without selling."
+            }
             steps.append(NextStep(
                 id: id,
                 priority: priority,
@@ -170,9 +189,7 @@ public enum PortfolioEngine {
                 timing: "This month, as one purchase",
                 reasoning: [
                     "\(d.symbol) is currently \(String(format: "%.1f", d.actualPct))% vs a \(Int(d.targetPct))% target.",
-                    investableCash > 0
-                        ? "\(MoneyFormatter.format(investableCash)) of cash is above your \(Int(config.emergencyFundMonths))-month emergency fund."
-                        : "Use incoming monthly surplus to close the gap without selling."
+                    surplusHint
                 ],
                 risks: [
                     "Short-term market drops can happen right after buying; this keeps your target mix rather than timing the market."
