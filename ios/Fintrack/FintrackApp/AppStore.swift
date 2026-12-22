@@ -623,6 +623,8 @@ public final class AppStore {
                 note = "SimpleFIN sync: no new transactions."
             }
             statusBanner = note
+            try? db.recordSnapshot(netWorth)
+            netWorthHistory = (try? db.netWorthHistory()) ?? netWorthHistory
         } catch {
             errorMessage = "SimpleFIN sync failed: \(error.localizedDescription)"
         }
@@ -672,6 +674,8 @@ public final class AppStore {
             refreshAll()
             let total = results.reduce(0) { $0 + $1.count }
             statusBanner = "SnapTrade sync: \(total) holdings across \(results.count) account\(results.count == 1 ? "" : "s")."
+            try? db.recordSnapshot(netWorth)
+            netWorthHistory = (try? db.netWorthHistory()) ?? netWorthHistory
         } catch {
             errorMessage = "SnapTrade sync failed: \(error.localizedDescription)"
         }

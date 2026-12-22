@@ -136,7 +136,7 @@ struct HomeView: View {
                                     startPoint: .top,
                                     endPoint: .bottom
                                 ))
-                                .interpolationMethod(.catmullRom)
+                                .interpolationMethod(.monotone)
 
                                 LineMark(
                                     x: .value("Date", point.date),
@@ -144,7 +144,7 @@ struct HomeView: View {
                                 )
                                 .foregroundStyle(Color.accentColor)
                                 .lineStyle(StrokeStyle(lineWidth: 2.5))
-                                .interpolationMethod(.catmullRom)
+                                .interpolationMethod(.monotone)
                             }
                             .chartXAxis(.hidden)
                             .chartYAxis {

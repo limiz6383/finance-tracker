@@ -64,7 +64,7 @@ struct InvestView: View {
                                     startPoint: .top,
                                     endPoint: .bottom
                                 ))
-                                .interpolationMethod(.catmullRom)
+                                .interpolationMethod(.monotone)
 
                                 LineMark(
                                     x: .value("Date", point.date),
@@ -72,7 +72,7 @@ struct InvestView: View {
                                 )
                                 .foregroundStyle(Color.green)
                                 .lineStyle(StrokeStyle(lineWidth: 2.5))
-                                .interpolationMethod(.catmullRom)
+                                .interpolationMethod(.monotone)
                             }
                             .chartXAxis(.hidden)
                             .chartYAxis {
