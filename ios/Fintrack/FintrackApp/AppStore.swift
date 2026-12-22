@@ -246,10 +246,22 @@ public final class AppStore {
         }
     }
 
+    /// Names with system meaning that can't work as user categories.
+    private static let reservedCategoryNames: Set<String> = ["uncategorized", "zelle"]
+
+    /// The canonical spelling of an existing category matching `name`, if any.
+    private func existingCategory(matching name: String) -> String? {
+        pickerCategories.first { $0.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
     public func addCategory(_ rawName: String) {
         let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, let db else { return }
-        guard !pickerCategories.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) else {
+        if Self.reservedCategoryNames.contains(name.lowercased()) {
+            statusBanner = "\(name) is a built-in system category and can't be assigned directly."
+            return
+        }
+        guard existingCategory(matching: name) == nil else {
             statusBanner = "\(name) already exists."
             return
         }
@@ -262,10 +274,20 @@ public final class AppStore {
         }
     }
 
-    /// Create a category and immediately assign this merchant to it.
+    /// Create a category and immediately assign this merchant to it. If the name already
+    /// exists under a different capitalization, assign to the existing spelling instead of
+    /// creating a duplicate that splits spending totals.
     public func addCategory(_ rawName: String, assigning merchant: String) {
         let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
+        if let existing = existingCategory(matching: name) {
+            recategorizeMerchant(merchant, to: existing)
+            return
+        }
+        if Self.reservedCategoryNames.contains(name.lowercased()) {
+            statusBanner = "\(name) is a built-in system category and can't be assigned directly."
+            return
+        }
         addCategory(name)
         recategorizeMerchant(merchant, to: name)
     }
