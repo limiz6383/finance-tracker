@@ -504,6 +504,17 @@ public enum GoalCoachEngine {
     }
 
     public static func parseSurplusShare(from text: String) -> Double? {
+        // "Keep 75%, invest 25%" — the investing share is the one tied to "invest",
+        // not the first percentage in the sentence.
+        let investPattern = #"invest[a-z]*\D{0,20}?(\d{1,3})\s*%|(\d{1,3})\s*%\D{0,20}?invest"#
+        if let regex = try? NSRegularExpression(pattern: investPattern, options: .caseInsensitive),
+           let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) {
+            for group in [1, 2] {
+                if let range = Range(match.range(at: group), in: text), let pct = Double(text[range]) {
+                    return max(0, min(1, pct / 100.0))
+                }
+            }
+        }
         let pattern = #"(\d{1,3})\s*%"#
         guard let regex = try? NSRegularExpression(pattern: pattern),
               let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
@@ -547,6 +558,9 @@ public enum GoalCoachEngine {
             if let m = isoDateRegex?.firstMatch(in: seg, range: nsRange),
                let dRange = Range(m.range(at: 1), in: seg) {
                 targetDate = String(seg[dRange])
+            } else if let rel = relativeMonthDate(in: seg) {
+                // "in 6 months" / "in 2 years" — without a date the reserve never expires
+                targetDate = rel
             }
 
             // Build clean title by stripping the dollar amount and date
@@ -568,9 +582,28 @@ public enum GoalCoachEngine {
         return results
     }
 
+    /// "in 6 months" / "in 2 years" -> "yyyy-MM" so planned expenses expire after their month.
+    private static func relativeMonthDate(in text: String) -> String? {
+        let pattern = #"in\s+(\d{1,2})\s*(months?|years?|yrs?)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let numRange = Range(match.range(at: 1), in: text),
+              let unitRange = Range(match.range(at: 2), in: text),
+              let amount = Int(text[numRange]) else { return nil }
+        let months = text[unitRange].lowercased().hasPrefix("y") ? amount * 12 : amount
+        guard var date = Calendar.current.date(byAdding: .month, value: months, to: Date()) else { return nil }
+        date = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: date)) ?? date
+        let fmt = DateFormatter()
+        fmt.dateFormat = "yyyy-MM"
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        return fmt.string(from: date)
+    }
+
     public static func parseRules(from text: String) -> [String] {
         let lower = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        if lower.isEmpty || lower.hasPrefix("no ") || lower == "none" || lower == "no" || lower.hasPrefix("skip") {
+        // Only an actual refusal counts as declining — "no takeout on weekdays" is a rule, not a refusal.
+        let refusals = ["no", "none", "n/a", "nope", "no rules", "no rule", "nothing", "skip", "skip for now"]
+        if lower.isEmpty || refusals.contains(lower) || lower.hasPrefix("skip") {
             return []
         }
         return text
