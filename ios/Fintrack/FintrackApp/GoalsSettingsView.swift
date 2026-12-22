@@ -13,6 +13,7 @@ struct GoalsSettingsView: View {
     @State private var singleStockMaxPct: Double = 10.0
     @State private var longTermOnly: Bool = true
 
+    @State private var revisionWhenCoachOpened: Int = 0
     @State private var targetRows: [TargetRow] = []
     @State private var newSymbol: String = ""
     @State private var newTargetPct: String = ""
@@ -43,6 +44,7 @@ struct GoalsSettingsView: View {
             Form {
                 Section {
                     Button {
+                        revisionWhenCoachOpened = store.planRevision
                         showCoach = true
                     } label: {
                         HStack(spacing: 12) {
@@ -265,7 +267,11 @@ struct GoalsSettingsView: View {
                 loadFromStore()
             }
             .sheet(isPresented: $showCoach, onDismiss: {
-                loadFromStore()
+                // Reload only if the coach actually saved a plan — otherwise this would
+                // discard the user's unsaved form edits just for opening and closing it.
+                if store.planRevision != revisionWhenCoachOpened {
+                    loadFromStore()
+                }
             }) {
                 CoachOnboardingView()
                     .environment(store)

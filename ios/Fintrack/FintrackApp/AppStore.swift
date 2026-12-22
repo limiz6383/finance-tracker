@@ -367,14 +367,30 @@ public final class AppStore {
         hasCompletedGoalOnboarding = UserDefaults.standard.bool(forKey: onboardingDoneKey)
     }
 
+    /// Bumped whenever the coach saves a plan, so open forms know their stored data changed.
+    public private(set) var planRevision: Int = 0
+
+    private static let coachPlanMarker = "<!-- fintrack-coach-plan -->"
+
     public func applyCoachPlan(_ plan: CoachPlan) {
         portfolioConfig = plan.applying(to: portfolioConfig)
         savePortfolioConfig()
         let cleanedMarkdown = plan.meMarkdown.trimmingCharacters(in: .whitespacesAndNewlines)
         if !cleanedMarkdown.isEmpty {
-            saveNotes(cleanedMarkdown)
+            // Merge into existing notes instead of replacing them: the coach plan only knows
+            // the conversation, while the notes may carry context the user wrote earlier.
+            let section = "\(Self.coachPlanMarker)\n\n\(cleanedMarkdown)"
+            let existing = userNotes.trimmingCharacters(in: .whitespacesAndNewlines)
+            if existing.isEmpty {
+                saveNotes(section)
+            } else if let range = existing.range(of: Self.coachPlanMarker) {
+                saveNotes(String(existing[existing.startIndex..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines) + "\n\n" + section)
+            } else {
+                saveNotes(existing + "\n\n" + section)
+            }
         }
         markGoalOnboardingComplete()
+        planRevision += 1
         refreshAll()
         statusBanner = "Financial plan & goals saved."
     }
