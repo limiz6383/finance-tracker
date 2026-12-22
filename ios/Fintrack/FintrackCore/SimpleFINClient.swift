@@ -112,6 +112,22 @@ public enum SimpleFINClient {
 
     // MARK: - Payload models
 
+    /// SimpleFIN sends monetary values as decimal strings ("-123.45"), not JSON numbers.
+    public struct FlexibleDecimal: Decodable {
+        public let value: Double?
+
+        public init(from decoder: Decoder) throws {
+            let single = try decoder.singleValueContainer()
+            if let num = try? single.decode(Double.self) {
+                value = num
+            } else if let str = try? single.decode(String.self) {
+                value = Double(str)
+            } else {
+                value = nil
+            }
+        }
+    }
+
     public struct SFTransaction: Decodable {
         public let id: String?
         public let posted: TimeInterval?
@@ -119,6 +135,21 @@ public enum SimpleFINClient {
         public let description: String?
         public let payee: String?
         public let pending: Bool?
+
+        enum CodingKeys: String, CodingKey {
+            case id, posted, description, payee, pending
+            case amountRaw = "amount"
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decodeIfPresent(String.self, forKey: .id)
+            posted = try c.decodeIfPresent(TimeInterval.self, forKey: .posted)
+            amount = try c.decodeIfPresent(FlexibleDecimal.self, forKey: .amountRaw)?.value
+            description = try c.decodeIfPresent(String.self, forKey: .description)
+            payee = try c.decodeIfPresent(String.self, forKey: .payee)
+            pending = try c.decodeIfPresent(Bool.self, forKey: .pending)
+        }
     }
 
     public struct SFHolding: Decodable {
@@ -129,6 +160,25 @@ public enum SimpleFINClient {
         public let cost_basis: Double?
         public let purchase_price: Double?
         public let currency: String?
+
+        enum CodingKeys: String, CodingKey {
+            case symbol, description, currency
+            case sharesRaw = "shares"
+            case marketValueRaw = "market_value"
+            case costBasisRaw = "cost_basis"
+            case purchasePriceRaw = "purchase_price"
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            symbol = try c.decodeIfPresent(String.self, forKey: .symbol)
+            description = try c.decodeIfPresent(String.self, forKey: .description)
+            currency = try c.decodeIfPresent(String.self, forKey: .currency)
+            shares = try c.decodeIfPresent(FlexibleDecimal.self, forKey: .sharesRaw)?.value
+            market_value = try c.decodeIfPresent(FlexibleDecimal.self, forKey: .marketValueRaw)?.value
+            cost_basis = try c.decodeIfPresent(FlexibleDecimal.self, forKey: .costBasisRaw)?.value
+            purchase_price = try c.decodeIfPresent(FlexibleDecimal.self, forKey: .purchasePriceRaw)?.value
+        }
     }
 
     public struct SFAccount: Decodable {
@@ -140,8 +190,19 @@ public enum SimpleFINClient {
         public let holdings: [SFHolding]?
 
         enum CodingKeys: String, CodingKey {
-            case name, org, balance, transactions, holdings
+            case name, org, transactions, holdings
+            case balanceRaw = "balance"
             case balanceDate = "balance-date"
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            name = try c.decodeIfPresent(String.self, forKey: .name)
+            org = try c.decodeIfPresent(SFOrg.self, forKey: .org)
+            balance = try c.decodeIfPresent(FlexibleDecimal.self, forKey: .balanceRaw)?.value
+            balanceDate = try c.decodeIfPresent(TimeInterval.self, forKey: .balanceDate)
+            transactions = try c.decodeIfPresent([SFTransaction].self, forKey: .transactions)
+            holdings = try c.decodeIfPresent([SFHolding].self, forKey: .holdings)
         }
     }
 
@@ -166,6 +227,9 @@ public enum SimpleFINClient {
         var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
         components.user = nil
         components.password = nil
+        // The SimpleFIN API serves the data at the access URL's base + /accounts.
+        let basePath = components.path.hasSuffix("/") ? String(components.path.dropLast()) : components.path
+        components.path = basePath + "/accounts"
         components.queryItems = [
             URLQueryItem(name: "start-date", value: String(Int64(Date().timeIntervalSince1970) - Int64(days) * 86400))
         ]
@@ -202,19 +266,29 @@ public enum SimpleFINClient {
         let existingAccounts = try db.listAccounts()
 
         var results: [SyncAccountResult] = []
+        // One SimpleFIN account per local account per sync: without this, two same-bank
+        // accounts can both match one local account and overwrite each other's balances.
+        var claimedNames = Set<String>()
 
         for sf in payload.accounts ?? [] {
             let orgName = sf.org?.name ?? "?"
             let acctName = sf.name ?? "?"
             let label = "\(orgName) / \(acctName)"
 
-            guard let matched = matchAccount(sf: sf, existing: existingAccounts) else {
-                results.append(SyncAccountResult(label: label, matchedAccountName: nil, added: 0, skipped: 0))
-                continue
+            var matched = matchAccount(sf: sf, existing: existingAccounts, excluding: claimedNames)
+            if matched == nil {
+                // No local match (e.g. a fresh ledger): auto-create the account instead of
+                // silently dropping the bank's data, since iOS has no config-file mapping step.
+                let newName = uniqueAccountName(for: sf, existing: existingAccounts, claimed: claimedNames)
+                let kind = guessKind(sf)
+                _ = try db.getOrCreateAccount(name: newName, kind: kind)
+                matched = Account(id: 0, name: newName, institution: nil, kind: kind)
             }
+            guard let resolved = matched else { continue }
+            claimedNames.insert(resolved.name)
 
-            let kind = matched.kind
-            let accountId = try db.getOrCreateAccount(name: matched.name, kind: kind)
+            let kind = resolved.kind
+            let accountId = try db.getOrCreateAccount(name: resolved.name, kind: kind)
 
             let rows: [ParsedTx] = (sf.transactions ?? []).compactMap { t in
                 guard let posted = t.posted, posted > 0, !(t.pending ?? false) else { return nil }
@@ -229,7 +303,7 @@ public enum SimpleFINClient {
                 )
             }
 
-            let keys = Importers.dedupeKeys(account: matched.name, rows: rows)
+            let keys = Importers.dedupeKeys(account: resolved.name, rows: rows)
             var added = 0
             for (row, key) in zip(rows, keys) {
                 let merchant = Categorizer.normalizeMerchant(row.description)
@@ -260,11 +334,35 @@ public enum SimpleFINClient {
                 """, params: [accountId, balDate, cents])
             }
 
-            if let holdings = sf.holdings, !holdings.isEmpty {
-                saveSimpleFINHoldings(holdings, accountName: matched.name)
+            // Institution-reported holdings go straight into the SQLite holdings table,
+            // which is what the Invest tab reads.
+            if let sfHoldings = sf.holdings, !sfHoldings.isEmpty {
+                let rows = sfHoldings.compactMap { h -> Holding? in
+                    let symbol = (h.symbol ?? "").trimmingCharacters(in: .whitespaces).uppercased()
+                    guard !symbol.isEmpty else { return nil }
+                    let value = h.market_value.map { Int64(($0 * 100).rounded()) }
+                        ?? (h.shares.flatMap { s in h.purchase_price.map { Int64((s * $0 * 100).rounded()) } })
+                    guard let valueCents = value else { return nil }
+                    var priceCents: Int64?
+                    if let shares = h.shares, shares > 0, let mv = h.market_value {
+                        priceCents = Int64((mv / shares * 100).rounded())
+                    }
+                    return Holding(
+                        account: resolved.name,
+                        symbol: symbol,
+                        description: h.description ?? "",
+                        valueCents: valueCents,
+                        quantity: h.shares,
+                        priceCents: priceCents,
+                        costBasisCents: h.cost_basis.map { Int64(($0 * 100).rounded()) }
+                    )
+                }
+                if !rows.isEmpty {
+                    try db.replaceHoldings(rows, forAccount: resolved.name)
+                }
             }
 
-            results.append(SyncAccountResult(label: label, matchedAccountName: matched.name, added: added, skipped: rows.count - added))
+            results.append(SyncAccountResult(label: label, matchedAccountName: resolved.name, added: added, skipped: rows.count - added))
         }
 
         _ = try Categorizer.linkTransfers(db)
@@ -272,35 +370,6 @@ public enum SimpleFINClient {
         let totalAdded = results.reduce(0) { $0 + $1.added }
         let totalSkipped = results.reduce(0) { $0 + $1.skipped }
         return SyncSummary(totalAdded: totalAdded, totalSkipped: totalSkipped, accounts: results)
-    }
-
-    // MARK: - SimpleFIN holdings persistence
-
-    private static func saveSimpleFINHoldings(_ holdings: [SFHolding], accountName: String) {
-        let cleaned = refileAccountName(accountName)
-        var outHoldings: [[String: Any]] = []
-        for h in holdings {
-            outHoldings.append([
-                "symbol": h.symbol ?? "",
-                "description": h.description ?? "",
-                "shares": h.shares ?? NSNull(),
-                "market_value": h.market_value ?? NSNull(),
-                "cost_basis": h.cost_basis ?? NSNull(),
-                "purchase_price": h.purchase_price ?? NSNull(),
-                "currency": h.currency ?? NSNull()
-            ])
-        }
-        let json: [String: Any] = [
-            "account": cleaned,
-            "saved": FintrackDatabase.todayISO(),
-            "holdings": outHoldings
-        ]
-        guard let data = try? JSONSerialization.data(withJSONObject: json) else { return }
-        let positionsDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Fintrack/positions", isDirectory: true)
-        try? FileManager.default.createDirectory(at: positionsDir, withIntermediateDirectories: true)
-        let file = positionsDir.appendingPathComponent("simplefin-\(cleaned).json")
-        try? data.write(to: file)
     }
 
     // MARK: - Account matching
@@ -316,13 +385,14 @@ public enum SimpleFINClient {
         return "\(org) \(name)".trimmingCharacters(in: .whitespaces)
     }
 
-    public static func matchAccount(sf: SFAccount, existing: [Account]) -> Account? {
+    public static func matchAccount(sf: SFAccount, existing: [Account], excluding: Set<String> = []) -> Account? {
+        let candidates = existing.filter { !excluding.contains($0.name) }
         let label = sfLabel(sf)
         let org = (sf.org?.name ?? "").lowercased()
         let digits = trailingDigits(sf.name ?? "")
 
         // 1) Explicit simplefin mapping on account institution field
-        for acct in existing {
+        for acct in candidates {
             if let spec = acct.institution, spec.lowercased().hasPrefix("simplefin") {
                 let needles = spec.lowercased()
                     .replacingOccurrences(of: "simplefin:", with: "")
@@ -336,7 +406,7 @@ public enum SimpleFINClient {
 
         // 2) Fuzzy match: org word + last digits
         let orgWord = org.split(separator: " ").first.map(String.init) ?? ""
-        for acct in existing {
+        for acct in candidates {
             guard acct.kind != .brokerage && acct.kind != .retirement else { continue }
             let n = acct.name.lowercased()
             if !orgWord.isEmpty, n.contains(orgWord) {
@@ -351,7 +421,7 @@ public enum SimpleFINClient {
 
         // 3) Alias fallback
         if let alias = orgAliases.first(where: { org.contains($0.key) })?.value {
-            for acct in existing {
+            for acct in candidates {
                 if acct.name.lowercased().hasPrefix(alias) { return acct }
             }
         }
@@ -394,7 +464,21 @@ public enum SimpleFINClient {
         return df.string(from: Date(timeIntervalSince1970: ts))
     }
 
-    private static func refileAccountName(_ name: String) -> String {
-        name.replacingOccurrences(of: #"[^A-Za-z0-9_.-]"#, with: "_", options: .regularExpression)
+    /// Slugged local name for an auto-created account, e.g. "chase-sapphire-preferred".
+    /// Guaranteed unique against both the existing ledger and accounts claimed earlier in this sync.
+    private static func uniqueAccountName(for sf: SFAccount, existing: [Account], claimed: Set<String>) -> String {
+        let org = (sf.org?.name ?? "").lowercased()
+        let orgSlug = orgAliases.first(where: { org.contains($0.key) })?.value
+            ?? org.split(separator: " ").first.map(String.init)
+            ?? "bank"
+        let nameSlug = (sf.name ?? "account").lowercased()
+            .replacingOccurrences(of: #"[^a-z0-9]+"#, with: "-", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+        let base = nameSlug.isEmpty ? orgSlug : "\(orgSlug)-\(nameSlug)"
+        let taken = Set(existing.map(\.name)).union(claimed)
+        if !taken.contains(base) { return base }
+        var n = 2
+        while taken.contains("\(base)-\(n)") { n += 1 }
+        return "\(base)-\(n)"
     }
 }

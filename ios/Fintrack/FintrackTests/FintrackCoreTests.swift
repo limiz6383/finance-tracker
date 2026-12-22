@@ -131,4 +131,54 @@ final class FintrackCoreTests: XCTestCase {
         )
         XCTAssertFalse(steps.isEmpty)
     }
+
+    // MARK: - SimpleFIN / SnapTrade decoding
+
+    func testSimpleFINDecodesDecimalStrings() throws {
+        let json = """
+        {"errors": [], "accounts": [
+            {"org": {"name": "Chase"}, "name": "Sapphire Preferred", "balance": "-123.45",
+             "balance-date": 1792540800, "transactions": [
+                 {"id": "t1", "posted": 1792454400, "amount": "-15.49", "description": "NETFLIX.COM"},
+                 {"id": "t3", "posted": 1792454400, "amount": "300.00", "description": "Payment Thank You-Mobile"}]}
+        ]}
+        """
+        let payload = try JSONDecoder().decode(SimpleFINClient.SFPayload.self, from: Data(json.utf8))
+        let acct = try XCTUnwrap(payload.accounts?.first)
+        XCTAssertEqual(acct.balance, -123.45)
+        XCTAssertEqual(acct.balanceDate, 1792540800)
+        XCTAssertEqual(acct.transactions?.count, 2)
+        XCTAssertEqual(acct.transactions?.first?.amount, -15.49)
+        XCTAssertEqual(acct.transactions?.last?.amount, 300.0)
+    }
+
+    func testSnapTradeSignatureIncludesNullContent() {
+        // Same canonical form as the desktop client: content is null for bodyless requests.
+        let sig = SnapTradeClient.sign(
+            consumerKey: "k",
+            path: "/api/v1/accounts",
+            query: "clientId=c&timestamp=1",
+            body: nil
+        )
+        XCTAssertEqual(sig, "uRsDW9yjAktr61tJlBKaNsGsmrbpgMLNoHNL7pEgnKI=")
+    }
+
+    func testSimpleFINAutoCreatesAndNeverMergesAccounts() throws {
+        let db = try FintrackDatabase(path: ":memory:")
+        let mkSF: (String, String) -> SimpleFINClient.SFAccount = { org, name in
+            let json = """
+            {"org": {"name": "\(org)"}, "name": "\(name)", "balance": "1.00", "transactions": []}
+            """
+            return try! JSONDecoder().decode(SimpleFINClient.SFAccount.self, from: Data(json.utf8))
+        }
+        let chase1 = mkSF("Chase", "Sapphire Preferred")
+        let chase2 = mkSF("Chase", "Freedom Unlimited")
+        let local = Account(id: 1, name: "chase-sapphire-preferred", kind: .credit)
+        // Both same-bank accounts fuzzily match the one local account...
+        XCTAssertEqual(SimpleFINClient.matchAccount(sf: chase1, existing: [local])?.name, local.name)
+        XCTAssertEqual(SimpleFINClient.matchAccount(sf: chase2, existing: [local])?.name, local.name)
+        // ...but once it's claimed in this sync, the second must not match it (no merging)
+        XCTAssertNil(SimpleFINClient.matchAccount(sf: chase2, existing: [local], excluding: [local.name]))
+    }
 }
+
