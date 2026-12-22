@@ -163,6 +163,35 @@ final class FintrackCoreTests: XCTestCase {
         XCTAssertEqual(sig, "uRsDW9yjAktr61tJlBKaNsGsmrbpgMLNoHNL7pEgnKI=")
     }
 
+    func testSimpleFINGuessKindCoversCardAndBrokerNames() throws {
+        let mkSF: (String, String) -> SimpleFINClient.SFAccount = { org, name in
+            let json = """
+            {"org": {"name": "\(org)"}, "name": "\(name)", "balance": "1.00", "transactions": []}
+            """
+            return try! JSONDecoder().decode(SimpleFINClient.SFAccount.self, from: Data(json.utf8))
+        }
+        XCTAssertEqual(SimpleFINClient.guessKind(mkSF("American Express", "Blue Cash Everyday")), .credit)
+        XCTAssertEqual(SimpleFINClient.guessKind(mkSF("Charles Schwab", "Roth IRA")), .retirement)
+        XCTAssertEqual(SimpleFINClient.guessKind(mkSF("Charles Schwab", "Brokerage")), .brokerage)
+        XCTAssertEqual(SimpleFINClient.guessKind(mkSF("Bank of America", "Advantage Savings")), .savings)
+        XCTAssertEqual(SimpleFINClient.guessKind(mkSF("Some Bank", "Everyday Checking")), .checking)
+    }
+
+    func testNetWorthMixesHoldingsAndBalanceOnlyInvestmentAccounts() throws {
+        let db = try FintrackDatabase(path: ":memory:")
+        // Investment account A has positions rows; investment account B only has a synced balance
+        _ = try db.getOrCreateAccount(name: "ira-a", kind: .retirement)
+        _ = try db.getOrCreateAccount(name: "ira-b", kind: .retirement)
+        _ = try db.setBalance(accountName: "ira-a", amountDollars: 1000)
+        _ = try db.setBalance(accountName: "ira-b", amountDollars: 2000)
+        try db.replaceHoldings([Holding(account: "ira-a", symbol: "VTI", description: "", valueCents: 150_000, quantity: 5, priceCents: 30_000, costBasisCents: nil)], forAccount: "ira-a")
+
+        let nw = try AnalysisEngine.computeNetWorth(db, holdingsTotalCents: 150_000)
+        // ira-a is represented by its $1,500 of positions; ira-b counts at its $2,000 balance
+        XCTAssertEqual(nw.investmentsCents, 150_000 + 200_000)
+        XCTAssertEqual(nw.netWorthCents, 350_000)
+    }
+
     func testSimpleFINAutoCreatesAndNeverMergesAccounts() throws {
         let mkSF: (String, String) -> SimpleFINClient.SFAccount = { org, name in
             let json = """

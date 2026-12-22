@@ -282,6 +282,13 @@ public enum SimpleFINClient {
                 let newName = uniqueAccountName(for: sf, existing: existingAccounts, claimed: claimedNames)
                 let kind = guessKind(sf)
                 _ = try db.getOrCreateAccount(name: newName, kind: kind)
+                // Persist this SimpleFIN account's identity needles so repeat syncs match it
+                // exactly instead of relying on fuzzy heuristics that can swap same-bank accounts.
+                let needles = identityNeedles(for: sf)
+                if !needles.isEmpty {
+                    try db.run("UPDATE accounts SET institution = ? WHERE name = ?",
+                               params: ["simplefin:" + needles.joined(separator: ","), newName])
+                }
                 matched = Account(id: 0, name: newName, institution: nil, kind: kind)
             }
             guard let resolved = matched else { continue }
@@ -335,17 +342,18 @@ public enum SimpleFINClient {
             }
 
             // Institution-reported holdings go straight into the SQLite holdings table,
-            // which is what the Invest tab reads.
-            if let sfHoldings = sf.holdings, !sfHoldings.isEmpty {
+            // which is what the Invest tab reads. When the key is present at all — even empty,
+            // e.g. after the user sells their last position — replace the account's rows so
+            // stale positions don't linger. Positions without a market value are skipped
+            // (same as desktop parse_simplefin_holdings): cost is not a current value.
+            if let sfHoldings = sf.holdings {
                 let rows = sfHoldings.compactMap { h -> Holding? in
                     let symbol = (h.symbol ?? "").trimmingCharacters(in: .whitespaces).uppercased()
-                    guard !symbol.isEmpty else { return nil }
-                    let value = h.market_value.map { Int64(($0 * 100).rounded()) }
-                        ?? (h.shares.flatMap { s in h.purchase_price.map { Int64((s * $0 * 100).rounded()) } })
-                    guard let valueCents = value else { return nil }
+                    guard !symbol.isEmpty, let marketValue = h.market_value else { return nil }
+                    let valueCents = Int64((marketValue * 100).rounded())
                     var priceCents: Int64?
-                    if let shares = h.shares, shares > 0, let mv = h.market_value {
-                        priceCents = Int64((mv / shares * 100).rounded())
+                    if let shares = h.shares, shares > 0 {
+                        priceCents = Int64((marketValue / shares * 100).rounded())
                     }
                     return Holding(
                         account: resolved.name,
@@ -357,9 +365,7 @@ public enum SimpleFINClient {
                         costBasisCents: h.cost_basis.map { Int64(($0 * 100).rounded()) }
                     )
                 }
-                if !rows.isEmpty {
-                    try db.replaceHoldings(rows, forAccount: resolved.name)
-                }
+                try db.replaceHoldings(rows, forAccount: resolved.name)
             }
 
             results.append(SyncAccountResult(label: label, matchedAccountName: resolved.name, added: added, skipped: rows.count - added))
@@ -431,25 +437,34 @@ public enum SimpleFINClient {
 
     public static func guessKind(_ sf: SFAccount) -> AccountKind {
         let label = sfLabel(sf)
-        if label.contains("401") || label.contains("403") || label.contains(" ira") || label.contains("roth") || label.contains("retirement") {
+        if label.contains("401") || label.contains("403") || label.contains(" ira") || label.contains("roth") || label.contains("retirement") || label.contains("pension") {
             return .retirement
         }
         if label.contains("savings") || label.contains("high yield") || label.contains("money market") {
             return .savings
         }
-        if label.contains("credit") || label.contains("sapphire") || label.contains("freedom") || label.contains("platinum") || label.contains("visa") || label.contains("mastercard") || label.contains(" card") {
+        if label.contains("credit") || label.contains("sapphire") || label.contains("freedom") || label.contains("blue cash") || label.contains("platinum") || label.contains("visa") || label.contains("mastercard") || label.contains(" card") {
             return .credit
         }
-        if label.contains("brokerage") || label.contains("individual") || label.contains("investment") || label.contains("espp") {
+        if label.contains("brokerage") || label.contains("individual") || label.contains("investment") || label.contains("espp") || label.contains("schwab") || label.contains("fidelity") || label.contains("vanguard") || label.contains("robinhood") || label.contains("etrade") || label.contains("e*trade") {
             return .brokerage
         }
         return .checking
     }
 
+    /// Account-number digits, mirroring desktop `_last_digits`: digits in parentheses,
+    /// after "...", or standalone 4-5 digit groups — the account number is usually at the end.
     private static func trailingDigits(_ s: String) -> String? {
-        let pattern = #"(\d{3,5})$"#
-        guard let range = s.range(of: pattern, options: .regularExpression) else { return nil }
-        return String(s[range])
+        let pattern = #"\((\d{3,5})\)|\.\.\.(\d{3,5})|\b(\d{4,5})\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let ns = s as NSString
+        let matches = regex.matches(in: s, range: NSRange(location: 0, length: ns.length))
+        for m in matches.reversed() {
+            for g in 1...3 where m.range(at: g).location != NSNotFound {
+                return ns.substring(with: m.range(at: g))
+            }
+        }
+        return nil
     }
 
     private static func collapseSpaces(_ s: String) -> String {
@@ -462,6 +477,23 @@ public enum SimpleFINClient {
         df.timeZone = TimeZone(secondsFromGMT: 0)
         df.locale = Locale(identifier: "en_US_POSIX")
         return df.string(from: Date(timeIntervalSince1970: ts))
+    }
+
+    /// Stable identity needles for a SimpleFIN account: the org's first word plus the account
+    /// number digits when present, else the full account name — mirroring desktop build_account_map.
+    private static func identityNeedles(for sf: SFAccount) -> [String] {
+        let org = (sf.org?.name ?? "").lowercased()
+        var needles: [String] = []
+        if let first = org.split(separator: " ").first, !first.isEmpty {
+            needles.append(String(first))
+        }
+        if let digits = trailingDigits(sf.name ?? ""), !digits.isEmpty {
+            needles.append(digits)
+        } else {
+            let name = (sf.name ?? "").lowercased().trimmingCharacters(in: .whitespaces)
+            if !name.isEmpty { needles.append(name) }
+        }
+        return needles
     }
 
     /// Slugged local name for an auto-created account, e.g. "chase-sapphire-preferred".
