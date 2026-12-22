@@ -40,6 +40,7 @@ public final class AppStore {
     public var recurring: [RecurringCharge] = []
     public var uncategorizedMerchants: [MerchantSpend] = []
     public var customCategories: [String] = []
+    public var isAutoCategorizing: Bool = false
 
     /// Built-in categories plus user-created ones, for category pickers.
     public var pickerCategories: [String] {
@@ -290,6 +291,39 @@ public final class AppStore {
         }
         addCategory(name)
         recategorizeMerchant(merchant, to: name)
+    }
+
+    /// Send all uncategorized merchants to Claude in one batch and remember the results.
+    public func autoCategorizeWithAI() {
+        guard let db, !isAutoCategorizing else { return }
+        let key = KeychainHelper.loadAPIKey() ?? ""
+        guard !key.isEmpty else {
+            errorMessage = "Add your Anthropic API key in Settings to auto-categorize with AI."
+            return
+        }
+        let merchants = uncategorizedMerchants.map(\.merchant)
+        guard !merchants.isEmpty else { return }
+        isAutoCategorizing = true
+        let cats = pickerCategories
+        Task {
+            defer { isAutoCategorizing = false }
+            do {
+                let mapping = try await AnthropicClient.categorizeMerchants(merchants, categories: cats, apiKey: key)
+                var applied = 0
+                for merchant in merchants {
+                    guard let raw = mapping[merchant],
+                          let cat = cats.first(where: { $0.caseInsensitiveCompare(raw) == .orderedSame }) else { continue }
+                    _ = try? Categorizer.rememberMerchant(db, merchant: merchant, category: cat)
+                    applied += 1
+                }
+                refreshAll()
+                statusBanner = applied > 0
+                    ? "AI categorized \(applied) of \(merchants.count) merchants."
+                    : "AI couldn't match any merchants to your categories."
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
     }
 
     public func loadCustomCategories() {

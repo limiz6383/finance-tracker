@@ -72,6 +72,21 @@ struct SpendView: View {
                 // Uncategorized quick triage
                 if !store.uncategorizedMerchants.isEmpty {
                     Section("Needs Category") {
+                        Button {
+                            store.autoCategorizeWithAI()
+                        } label: {
+                            HStack {
+                                if store.isAutoCategorizing {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                } else {
+                                    Image(systemName: "sparkles")
+                                }
+                                Text(store.isAutoCategorizing ? "Categorizing…" : "Auto-categorize \(store.uncategorizedMerchants.count) merchants with AI")
+                            }
+                        }
+                        .disabled(store.isAutoCategorizing)
+
                         ForEach(store.uncategorizedMerchants) { m in
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {

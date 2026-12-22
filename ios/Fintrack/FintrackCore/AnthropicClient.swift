@@ -200,6 +200,65 @@ public enum AnthropicClient {
         return reply
     }
 
+    /// Batch-categorize uncategorized merchant names. Returns merchant -> category,
+    /// restricted to the given category list; anything else is dropped by the caller.
+    public static func categorizeMerchants(
+        _ merchants: [String],
+        categories: [String],
+        apiKey: String
+    ) async throws -> [String: String] {
+        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedKey.isEmpty else { throw AnthropicError.missingAPIKey }
+        guard !merchants.isEmpty else { return [:] }
+
+        let url = URL(string: "https://api.anthropic.com/v1/messages")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        request.setValue(trimmedKey, forHTTPHeaderField: "x-api-key")
+        request.timeoutInterval = 45
+
+        let systemPrompt = """
+        You categorize bank transaction merchant strings for a personal finance app.
+        Pick exactly one category per merchant from this list: \(categories.joined(separator: ", ")).
+        Merchant strings are noisy bank descriptors (uppercase, store numbers, city suffixes) — infer the underlying business.
+        Respond with ONLY a JSON object mapping each input merchant string exactly as given to its category, no commentary.
+        """
+
+        let payload: [String: Any] = [
+            "model": "claude-sonnet-4-20250514",
+            "max_tokens": 2000,
+            "system": systemPrompt,
+            "messages": [["role": "user", "content": merchants.joined(separator: "\n")]]
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw AnthropicError.emptyResponse }
+        guard (200...299).contains(http.statusCode) else {
+            let errText = String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)"
+            throw AnthropicError.requestFailed(http.statusCode, errText)
+        }
+
+        struct ResponsePayload: Decodable {
+            struct Block: Decodable { let type: String; let text: String? }
+            let content: [Block]
+        }
+        let decoded = try JSONDecoder().decode(ResponsePayload.self, from: data)
+        let reply = decoded.content.compactMap(\.text).joined(separator: "\n")
+        // Tolerate ```json fences around the object.
+        var jsonText = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let start = jsonText.firstIndex(of: "{"), let end = jsonText.lastIndex(of: "}") {
+            jsonText = String(jsonText[start...end])
+        }
+        guard let jsonData = jsonText.data(using: .utf8),
+              let mapping = try? JSONDecoder().decode([String: String].self, from: jsonData) else {
+            throw AnthropicError.emptyResponse
+        }
+        return mapping
+    }
+
     public static func coachTurn(
         messages: [ChatMessage],
         systemPrompt: String,
