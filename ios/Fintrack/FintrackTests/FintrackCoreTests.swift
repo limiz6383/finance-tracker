@@ -9,6 +9,10 @@ final class FintrackCoreTests: XCTestCase {
         XCTAssertEqual(try Importers.parseCents("-3"), -300)
         XCTAssertEqual(try Importers.parseDate("03/15/2026"), "2026-03-15")
         XCTAssertEqual(try Importers.parseDate("2026-03-15T12:00:00Z"), "2026-03-15")
+        // Two-digit years must land in this century, not year 26 AD
+        let twoDigit = try Importers.parseDate("03/15/26")
+        XCTAssertTrue(twoDigit.hasPrefix("20"), "expected 20xx, got \(twoDigit)")
+        XCTAssertEqual(twoDigit, "2026-03-15")
     }
 
     func testChaseCSVImportAndDedupe() throws {
@@ -32,12 +36,20 @@ final class FintrackCoreTests: XCTestCase {
         XCTAssertEqual(second.added, 0)
         XCTAssertEqual(second.skipped, 3)
 
+        // fetchTransactions excludes Transfer rows (mirrors the analysis filters)
         let txs = try db.fetchTransactions()
-        XCTAssertEqual(txs.count, 3)
-        let coffees = txs.filter { $0.category == "Coffee" }
-        XCTAssertEqual(coffees.count, 2)
-        let transfers = txs.filter { $0.category == "Transfer" }
-        XCTAssertEqual(transfers.count, 1)
+        XCTAssertEqual(txs.count, 2)
+        XCTAssertTrue(txs.allSatisfy { $0.category == "Coffee" })
+
+        // The Transfer row is still in the ledger, just not in spending drill-downs
+        let totalRows = try db.query("SELECT COUNT(*) FROM transactions") { stmt in
+            FintrackDatabase.colInt64(stmt, 0) ?? 0
+        }
+        XCTAssertEqual(totalRows.first, 3)
+        let transferRows = try db.query("SELECT COUNT(*) FROM transactions WHERE category = 'Transfer'") { stmt in
+            FintrackDatabase.colInt64(stmt, 0) ?? 0
+        }
+        XCTAssertEqual(transferRows.first, 1)
     }
 
     func testOFXParser() throws {
@@ -67,9 +79,11 @@ final class FintrackCoreTests: XCTestCase {
         try db.importRows(outRows, accountName: "checking", kind: .checking, sourceFile: "c.csv", format: "generic")
         try db.importRows(inRows, accountName: "card", kind: .credit, sourceFile: "cc.csv", format: "generic")
 
-        let txs = try db.fetchTransactions()
-        XCTAssertEqual(txs.count, 2)
-        XCTAssertTrue(txs.allSatisfy { $0.category == "Transfer" && $0.categorySource == "paired" })
+        let paired = try db.query("SELECT category, category_source FROM transactions") { stmt in
+            (FintrackDatabase.colString(stmt, 0), FintrackDatabase.colString(stmt, 1))
+        }
+        XCTAssertEqual(paired.count, 2)
+        XCTAssertTrue(paired.allSatisfy { $0.0 == "Transfer" && $0.1 == "paired" })
     }
 
     func testPositionsCSVAndPortfolioDrift() throws {

@@ -328,12 +328,15 @@ public final class FintrackDatabase {
     }
 
     public func fetchTransactions(month: String? = nil, category: String? = nil, limit: Int = 500) throws -> [Transaction] {
+        // Mirror the analysis exclusions so drill-down rows match the category totals:
+        // no Transfers and no brokerage/retirement accounts.
         var sql = """
             SELECT t.id, t.account_id, a.name, a.kind, t.date, t.amount_cents,
                    t.description, t.merchant, t.category, t.category_source, t.bank_category
             FROM transactions t
             JOIN accounts a ON a.id = t.account_id
-            WHERE 1=1
+            WHERE COALESCE(t.category, '') != 'Transfer'
+              AND a.kind NOT IN ('brokerage', 'retirement')
         """
         var params: [Any?] = []
         if let month {

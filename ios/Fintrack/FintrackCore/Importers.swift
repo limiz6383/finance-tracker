@@ -31,6 +31,9 @@ public enum Importers {
         let inFormatter = DateFormatter()
         inFormatter.locale = Locale(identifier: "en_US_POSIX")
         inFormatter.timeZone = TimeZone(secondsFromGMT: 0)
+        // Strict parsing: lenient mode lets "MM/dd/yyyy" swallow a two-digit year
+        // ("03/15/26" -> year 26 AD) before the "MM/dd/yy" format is ever tried.
+        inFormatter.isLenient = false
 
         let outFormatter = DateFormatter()
         outFormatter.locale = Locale(identifier: "en_US_POSIX")
@@ -321,7 +324,12 @@ public enum Importers {
         let lower = filename.lowercased()
         let isOFX = lower.hasSuffix(".ofx") || lower.hasSuffix(".qfx") || text.prefix(2000).uppercased().contains("<OFX>")
         if isOFX {
-            return ("ofx", parseOFX(text))
+            let rows = parseOFX(text)
+            guard invert else { return ("ofx", rows) }
+            return ("ofx", rows.map {
+                ParsedTx(date: $0.date, amountCents: -$0.amountCents, description: $0.description,
+                         bankCategory: $0.bankCategory, fitid: $0.fitid)
+            })
         }
         return try parseCSV(text, format: "auto", invert: invert)
     }

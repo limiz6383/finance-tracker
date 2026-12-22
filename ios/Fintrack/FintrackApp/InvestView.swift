@@ -16,7 +16,12 @@ struct InvestView: View {
                         Text(MoneyFormatter.format(store.portfolio.totalCents))
                             .font(.system(size: 32, weight: .bold, design: .rounded))
                         if store.portfolio.totalCostBasisCents > 0 {
-                            let gain = store.portfolio.totalCents - store.portfolio.totalCostBasisCents
+                            // Compare value vs cost only over positions that actually report a cost basis;
+                            // cash and basis-less holdings would otherwise count their full value as profit.
+                            let coveredValue = store.portfolio.holdings
+                                .filter { $0.costBasisCents != nil }
+                                .reduce(Int64(0)) { $0 + $1.valueCents }
+                            let gain = coveredValue - store.portfolio.totalCostBasisCents
                             let pct = Double(gain) / Double(store.portfolio.totalCostBasisCents) * 100.0
                             Text("Unrealized: \(MoneyFormatter.format(gain, showSign: true)) (\(String(format: "%+.1f%%", pct)))")
                                 .font(.caption.weight(.medium))
