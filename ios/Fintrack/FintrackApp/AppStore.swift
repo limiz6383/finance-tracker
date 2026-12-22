@@ -517,13 +517,19 @@ public final class AppStore {
 
     // MARK: - Biometrics
 
+    public var deviceAuthUnavailable: Bool = false
+
     public func authenticate() async {
         let context = LAContext()
         var err: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err) else {
-            isUnlocked = true
+            // Fail closed: no device passcode means the lock cannot be verified.
+            // The user can set a passcode in iOS Settings, or disable the app lock after wiping app data.
+            deviceAuthUnavailable = true
+            isUnlocked = false
             return
         }
+        deviceAuthUnavailable = false
         do {
             let ok = try await context.evaluatePolicy(
                 .deviceOwnerAuthentication,
@@ -533,5 +539,11 @@ public final class AppStore {
         } catch {
             isUnlocked = false
         }
+    }
+
+    /// Re-locks the app when it leaves the foreground, so reopening requires authentication again.
+    public func relockForBackground() {
+        guard requireFaceID else { return }
+        isUnlocked = false
     }
 }
