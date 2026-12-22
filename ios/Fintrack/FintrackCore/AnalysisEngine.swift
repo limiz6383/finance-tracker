@@ -225,11 +225,18 @@ public enum AnalysisEngine {
         var acctInvestments: Int64 = 0
         var lines: [AccountBalance] = []
 
+        // Accounts with positions rows are represented by the holdings total; investment
+        // accounts without any positions rows count at their synced balance, so a mix of
+        // holdings-reporting and balance-only brokerages doesn't drop the latter.
+        let accountsWithHoldings = Set(try db.query("SELECT DISTINCT account FROM holdings") { stmt in
+            FintrackDatabase.colString(stmt, 0) ?? ""
+        })
+
         for b in try db.latestBalances() {
             let counted: Bool
             if b.kind.isInvestment {
-                acctInvestments += b.balanceCents
-                counted = holdingsTotalCents == 0
+                counted = !accountsWithHoldings.contains(b.name)
+                if counted { acctInvestments += b.balanceCents }
             } else if b.kind == .credit {
                 if b.balanceCents < 0 {
                     debt += -b.balanceCents
@@ -251,7 +258,7 @@ public enum AnalysisEngine {
             ))
         }
 
-        let investments = holdingsTotalCents != 0 ? holdingsTotalCents : acctInvestments
+        let investments = holdingsTotalCents + acctInvestments
         let missing = try db.query("""
             SELECT name FROM accounts
             WHERE id NOT IN (SELECT account_id FROM balances)
