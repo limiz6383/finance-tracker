@@ -163,55 +163,71 @@ public enum SnapTradeClient {
         saveCredentials(creds)
     }
 
-    private struct AccountListItem: Decodable {
-        let id: String?
-        let institution_name: String?
-        let name: String?
-        let number: String?
-        let meta: [String: String]?
+    private static func doubleValue(_ value: Any?) -> Double? {
+        if let n = value as? NSNumber {
+            // Avoid treating JSON booleans as 0/1
+            if CFGetTypeID(n) == CFBooleanGetTypeID() { return nil }
+            return n.doubleValue
+        }
+        if let s = value as? String {
+            return Double(s.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        return nil
     }
 
-    /// SnapTrade sends currency either as a plain string ("USD") or an object ({"code": "USD"}).
-    private struct FlexibleCurrency: Decodable {
-        let code: String?
+    /// Parses `/accounts/{id}/positions/all` responses, matching the desktop client:
+    /// accepts either a top-level array or `{"results": [...]}`, decimal-string numbers,
+    /// `instrument` or legacy `symbol`/`symbol.symbol` shapes, and string or object currencies.
+    public static func parsePositions(data: Data, accountLabel: String) throws -> [Holding] {
+        let raw: Any
+        do {
+            raw = try JSONSerialization.jsonObject(with: data)
+        } catch {
+            throw SnapTradeError.networkError("Could not decode SnapTrade positions for \(accountLabel). Saved holdings were kept.")
+        }
 
-        init(from decoder: Decoder) throws {
-            if let single = try? decoder.singleValueContainer() {
-                if let str = try? single.decode(String.self) {
-                    code = str
-                    return
-                }
-                if let obj = try? single.decode([String: String].self) {
-                    code = obj["code"]
-                    return
-                }
+        let rows: [[String: Any]]
+        if let arr = raw as? [[String: Any]] {
+            rows = arr
+        } else if let dict = raw as? [String: Any], let arr = dict["results"] as? [[String: Any]] {
+            rows = arr
+        } else if let dict = raw as? [String: Any], dict["results"] is NSNull {
+            rows = []
+        } else {
+            throw SnapTradeError.networkError("Could not decode SnapTrade positions for \(accountLabel). Saved holdings were kept.")
+        }
+
+        var holdings: [Holding] = []
+        for p in rows {
+            var inst = p["instrument"] as? [String: Any]
+            if inst == nil, let sym = p["symbol"] as? [String: Any] {
+                inst = (sym["symbol"] as? [String: Any]) ?? sym
             }
-            code = nil
+            guard let inst else { continue }
+            let kind = (inst["kind"] as? String)?.lowercased()
+            guard kind == nil || ["stock", "etf", "mutualfund", "cef", "adr", "other"].contains(kind!) else { continue }
+            let rawSym = (inst["raw_symbol"] as? String) ?? (inst["symbol"] as? String) ?? ""
+            let ticker = rawSym.trimmingCharacters(in: .whitespaces).uppercased()
+            guard !ticker.isEmpty,
+                  let units = doubleValue(p["units"]), units > 0,
+                  let price = doubleValue(p["price"]) else { continue }
+
+            let avgCost = doubleValue(p["average_purchase_price"])
+            let marketValue = Int64((units * price * 100).rounded())
+            let costBasis = avgCost.map { Int64((units * $0 * 100).rounded()) }
+            let desc = String((inst["description"] as? String ?? "").prefix(80))
+
+            holdings.append(Holding(
+                account: accountLabel,
+                symbol: ticker,
+                description: desc,
+                valueCents: marketValue,
+                quantity: units,
+                priceCents: Int64((price * 100).rounded()),
+                costBasisCents: costBasis
+            ))
         }
-    }
-
-    private struct PositionItem: Decodable {
-        let units: Double?
-        let price: Double?
-        let average_purchase_price: Double?
-        let instrument: Instrument?
-        let currency: FlexibleCurrency?
-
-        struct Instrument: Decodable {
-            let raw_symbol: String?
-            let symbol: String?
-            let description: String?
-            let kind: String?
-            let currency: FlexibleCurrency?
-        }
-    }
-
-    private struct PositionsResponse: Decodable {
-        let results: [PositionItem]?
-    }
-
-    private struct BalanceItem: Decodable {
-        let cash: Double?
+        return holdings
     }
 
     public static func fetchHoldings(creds: Credentials) async throws -> [(account: String, holdings: [Holding], acquired: [String: String])] {
@@ -221,84 +237,62 @@ public enum SnapTradeClient {
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw SnapTradeError.networkError("SnapTrade /accounts failed (HTTP \(String(describing: (response as? HTTPURLResponse)?.statusCode))).")
         }
-        let accounts = try JSONDecoder().decode([AccountListItem].self, from: data)
+        guard let accounts = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+            throw SnapTradeError.networkError("Could not decode SnapTrade /accounts response.")
+        }
 
         var out: [(String, [Holding], [String: String])] = []
 
         for acct in accounts {
-            guard let accountId = acct.id else { continue }
+            guard let accountId = acct["id"] as? String, !accountId.isEmpty else { continue }
+            let label = accountLabel(acct)
 
             // Positions. A failure here must propagate: treating it as an empty list would make
             // sync erase this account's saved holdings (matches desktop behavior).
             request = try makeRequest(creds: creds, method: "GET", path: "/accounts/\(accountId)/positions/all")
             (data, response) = try await URLSession.shared.data(for: request)
             guard let posHTTP = response as? HTTPURLResponse, (200...299).contains(posHTTP.statusCode) else {
-                throw SnapTradeError.networkError("SnapTrade positions failed for \(accountLabel(acct)) (HTTP \(String(describing: (response as? HTTPURLResponse)?.statusCode))). Saved holdings were kept.")
+                throw SnapTradeError.networkError("SnapTrade positions failed for \(label) (HTTP \(String(describing: (response as? HTTPURLResponse)?.statusCode))). Saved holdings were kept.")
             }
-            guard let positionsResp = try? JSONDecoder().decode(PositionsResponse.self, from: data) else {
-                throw SnapTradeError.networkError("Could not decode SnapTrade positions for \(accountLabel(acct)). Saved holdings were kept.")
-            }
-            let positions = positionsResp.results ?? []
-
-            var holdings: [Holding] = []
-            for p in positions {
-                guard let inst = p.instrument else { continue }
-                guard inst.kind == nil || ["stock", "etf", "mutualfund", "cef", "adr", "other"].contains(inst.kind ?? "") else { continue }
-                let ticker = (inst.raw_symbol ?? inst.symbol ?? "").trimmingCharacters(in: .whitespaces).uppercased()
-                guard !ticker.isEmpty,
-                      let units = p.units, units > 0,
-                      let price = p.price else { continue }
-
-                let avgCost = p.average_purchase_price
-                let marketValue = Int64((units * price * 100).rounded())
-                let costBasis = avgCost.map { Int64((units * $0 * 100).rounded()) }
-
-                holdings.append(Holding(
-                    account: accountLabel(acct),
-                    symbol: ticker,
-                    description: inst.description ?? "",
-                    valueCents: marketValue,
-                    quantity: units,
-                    priceCents: Int64((price * 100).rounded()),
-                    costBasisCents: costBasis
-                ))
-            }
+            var holdings = try parsePositions(data: data, accountLabel: label)
 
             // Cash balance
             request = try makeRequest(creds: creds, method: "GET", path: "/accounts/\(accountId)/balances")
             (data, response) = try await URLSession.shared.data(for: request)
-            if let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) {
-                if let bals = try? JSONDecoder().decode([BalanceItem].self, from: data) {
-                    let totalCash = bals.compactMap(\.cash).reduce(0, +)
-                    if totalCash > 0 {
-                        holdings.append(Holding(
-                            account: accountLabel(acct),
-                            symbol: "CASH",
-                            description: "Cash",
-                            valueCents: Int64((totalCash * 100).rounded()),
-                            quantity: nil,
-                            priceCents: nil,
-                            costBasisCents: nil
-                        ))
-                    }
+            if let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+               let bals = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+                let totalCash = bals.compactMap { doubleValue($0["cash"]) }.reduce(0, +)
+                if totalCash > 0 {
+                    holdings.append(Holding(
+                        account: label,
+                        symbol: "CASH",
+                        description: "Cash",
+                        valueCents: Int64((totalCash * 100).rounded()),
+                        quantity: nil,
+                        priceCents: nil,
+                        costBasisCents: nil
+                    ))
                 }
             }
 
             // Acquired dates (FIFO from activities) — best-effort
             let acquired = (try? await fetchAcquiredDates(creds: creds, accountId: accountId)) ?? [:]
 
-            out.append((accountLabel(acct), holdings, acquired))
+            out.append((label, holdings, acquired))
         }
         return out
     }
 
-    private static func accountLabel(_ acct: AccountListItem) -> String {
+    private static func accountLabel(_ acct: [String: Any]) -> String {
+        let meta = acct["meta"] as? [String: Any]
+        let nameOrType = (acct["name"] as? String) ?? (meta?["type"] as? String)
+        let numberSuffix = (acct["number"] as? String).map { "...\($0.suffix(4))" }
         let parts: [String] = [
-            acct.institution_name,
-            acct.name ?? acct.meta?["type"],
-            acct.number.map { "...\($0.suffix(4))" }
-        ].compactMap { $0 }
-        return parts.isEmpty ? (acct.id ?? "unknown") : parts.joined(separator: " ")
+            acct["institution_name"] as? String,
+            nameOrType,
+            numberSuffix
+        ].compactMap { $0 }.filter { !$0.isEmpty }
+        return parts.isEmpty ? ((acct["id"] as? String) ?? "unknown") : parts.joined(separator: " ")
     }
 
     private struct ActivitiesResponse: Decodable {

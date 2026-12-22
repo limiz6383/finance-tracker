@@ -208,5 +208,41 @@ final class FintrackCoreTests: XCTestCase {
         // ...but once it's claimed in this sync, the second must not match it (no merging)
         XCTAssertNil(SimpleFINClient.matchAccount(sf: chase2, existing: [local], excluding: [local.name]))
     }
+
+    func testSnapTradeParsePositionsHandlesBareArrayAndLegacyShapes() throws {
+        // Bare array + decimal strings + object currency with extra fields + legacy symbol.symbol shape
+        let bareArrayJSON = """
+        [
+          {
+            "units": "10.5",
+            "price": "250.00",
+            "average_purchase_price": "200.00",
+            "currency": {"id": 1, "code": "USD", "name": null},
+            "instrument": {"raw_symbol": "VTI", "description": "Vanguard Total Stock", "kind": "etf"}
+          },
+          {
+            "units": 4,
+            "price": 100.0,
+            "symbol": {"symbol": {"symbol": "SWPPX", "description": "Schwab S&P 500"}}
+          }
+        ]
+        """
+        let fromArray = try SnapTradeClient.parsePositions(data: Data(bareArrayJSON.utf8), accountLabel: "Schwab Roth IRA")
+        XCTAssertEqual(fromArray.count, 2)
+        XCTAssertEqual(fromArray[0].symbol, "VTI")
+        XCTAssertEqual(fromArray[0].valueCents, 262_500)
+        XCTAssertEqual(fromArray[0].costBasisCents, 210_000)
+        XCTAssertEqual(fromArray[1].symbol, "SWPPX")
+        XCTAssertEqual(fromArray[1].valueCents, 40_000)
+
+        // Wrapped {"results": [...]} shape
+        let wrappedJSON = """
+        {"results": [{"units": 2, "price": 50.5, "instrument": {"symbol": "SCHD", "kind": "etf"}}]}
+        """
+        let fromWrapped = try SnapTradeClient.parsePositions(data: Data(wrappedJSON.utf8), accountLabel: "Schwab Roth IRA")
+        XCTAssertEqual(fromWrapped.count, 1)
+        XCTAssertEqual(fromWrapped[0].symbol, "SCHD")
+        XCTAssertEqual(fromWrapped[0].valueCents, 10_100)
+    }
 }
 
