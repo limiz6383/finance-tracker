@@ -365,7 +365,12 @@ public enum SimpleFINClient {
                         costBasisCents: h.cost_basis.map { Int64(($0 * 100).rounded()) }
                     )
                 }
-                try db.replaceHoldings(rows, forAccount: resolved.name)
+                // Replace when the bank reports an empty list (positions were sold) or when at
+                // least one position carried a market value. A nonempty report with no usable
+                // values means the institution's data is incomplete — keep what we have.
+                if sfHoldings.isEmpty || !rows.isEmpty {
+                    try db.replaceHoldings(rows, forAccount: resolved.name)
+                }
             }
 
             results.append(SyncAccountResult(label: label, matchedAccountName: resolved.name, added: added, skipped: rows.count - added))
@@ -445,6 +450,11 @@ public enum SimpleFINClient {
         }
         if label.contains("credit") || label.contains("sapphire") || label.contains("freedom") || label.contains("blue cash") || label.contains("platinum") || label.contains("visa") || label.contains("mastercard") || label.contains(" card") {
             return .credit
+        }
+        // Explicit deposit accounts win over brokerage org names: Schwab Bank's Investor
+        // Checking is a checking account even though "schwab" is a brokerage keyword.
+        if label.contains("checking") || label.contains("deposit") {
+            return .checking
         }
         if label.contains("brokerage") || label.contains("individual") || label.contains("investment") || label.contains("espp") || label.contains("schwab") || label.contains("fidelity") || label.contains("vanguard") || label.contains("robinhood") || label.contains("etrade") || label.contains("e*trade") {
             return .brokerage
