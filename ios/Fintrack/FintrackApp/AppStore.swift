@@ -265,11 +265,16 @@ public final class AppStore {
                 errorMessage = "No holdings rows found in \(url.lastPathComponent)."
                 return
             }
-            try db.replaceHoldings(holdings)
+            // Replace per account only, so importing one broker's CSV doesn't wipe other accounts.
+            let accountsInFile = Set(holdings.map(\.account))
+            for account in accountsInFile {
+                let rows = holdings.filter { $0.account == account }
+                try db.replaceHoldings(rows, forAccount: account)
+            }
             refreshAll()
             try db.recordSnapshot(netWorth)
             netWorthHistory = try db.netWorthHistory()
-            statusBanner = "Imported \(holdings.count) positions."
+            statusBanner = "Imported \(holdings.count) positions across \(accountsInFile.count) account\(accountsInFile.count == 1 ? "" : "s")."
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -279,6 +284,9 @@ public final class AppStore {
         guard let db else { return }
         do {
             _ = try db.getOrCreateAccount(name: accountName, kind: kind)
+            // getOrCreateAccount keeps the stored kind for existing accounts, so apply
+            // the user's correction before setBalance reads it for the credit sign rule.
+            try db.run("UPDATE accounts SET kind = ? WHERE name = ?", params: [kind.rawValue, accountName])
             _ = try db.setBalance(accountName: accountName, amountDollars: amountDollars)
             let freshNW = try AnalysisEngine.computeNetWorth(db, holdingsTotalCents: portfolio.totalCents)
             try db.recordSnapshot(freshNW)
@@ -297,6 +305,9 @@ public final class AppStore {
         defer { isRefreshingPrices = false }
         let symbols = portfolio.holdings.map(\.symbol)
         let prices = await PortfolioEngine.fetchLatestPrices(symbols: symbols)
+        // The user may have switched data mode (demo/real) while prices were fetching,
+        // which swaps self.db. Bail out instead of writing into the wrong ledger.
+        guard let current = self.db, current === db else { return }
         guard !prices.isEmpty else {
             errorMessage = "Could not fetch live prices right now."
             return
