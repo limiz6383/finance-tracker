@@ -250,7 +250,6 @@ public enum SnapTradeClient {
                       let price = p.price else { continue }
 
                 let avgCost = p.average_purchase_price
-                let currency = p.currency?.code ?? inst.currency?.code
                 let marketValue = Int64((units * price * 100).rounded())
                 let costBasis = avgCost.map { Int64((units * $0 * 100).rounded()) }
 
@@ -315,7 +314,7 @@ public enum SnapTradeClient {
     }
 
     private static func fetchAcquiredDates(creds: Credentials, accountId: String) async throws -> [String: String] {
-        var request = try makeRequest(
+        let request = try makeRequest(
             creds: creds,
             method: "GET",
             path: "/accounts/\(accountId)/activities",
@@ -338,7 +337,7 @@ public enum SnapTradeClient {
                   let kind = a.type?.uppercased(),
                   !sym.isEmpty,
                   String(day).count == 10,
-                  let range = String(day).range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) else { continue }
+                  String(day).range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else { continue }
             ordered.append((String(day), sym, kind, abs(units)))
         }
 

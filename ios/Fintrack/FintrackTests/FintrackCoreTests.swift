@@ -164,7 +164,6 @@ final class FintrackCoreTests: XCTestCase {
     }
 
     func testSimpleFINAutoCreatesAndNeverMergesAccounts() throws {
-        let db = try FintrackDatabase(path: ":memory:")
         let mkSF: (String, String) -> SimpleFINClient.SFAccount = { org, name in
             let json = """
             {"org": {"name": "\(org)"}, "name": "\(name)", "balance": "1.00", "transactions": []}
