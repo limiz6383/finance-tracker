@@ -333,8 +333,17 @@ public struct PortfolioConfig: Codable, Equatable, Sendable {
                 total += exp.amountCents
                 continue
             }
-            if let parsed = fullFmt.date(from: trimmed) ?? ymFmt.date(from: trimmed) {
+            if let parsed = fullFmt.date(from: trimmed) {
                 if parsed >= cal.startOfDay(for: referenceDate) && parsed <= horizon {
+                    total += exp.amountCents
+                }
+            } else if let parsed = ymFmt.date(from: trimmed) {
+                // Month-only means "sometime that month": keep reserving until the month is over,
+                // don't expire on its first day.
+                let expMonth = cal.dateComponents([.year, .month], from: parsed)
+                let refMonth = cal.dateComponents([.year, .month], from: referenceDate)
+                let notPast = (expMonth.year ?? 0, expMonth.month ?? 0) >= (refMonth.year ?? 0, refMonth.month ?? 0)
+                if notPast && parsed <= horizon {
                     total += exp.amountCents
                 }
             } else {
