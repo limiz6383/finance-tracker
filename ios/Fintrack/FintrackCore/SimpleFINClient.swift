@@ -1,0 +1,400 @@
+import Foundation
+import Security
+
+public enum SimpleFINError: Error, LocalizedError {
+    case invalidToken
+    case networkError(String)
+    case missingAccessURL
+
+    public var errorDescription: String? {
+        switch self {
+        case .invalidToken:
+            return "That doesn't look like a valid SimpleFIN setup token. Copy the whole setup token from SimpleFIN Bridge."
+        case .networkError(let msg):
+            return msg
+        case .missingAccessURL:
+            return "SimpleFIN isn't connected yet. Paste your setup token in Settings to link it."
+        }
+    }
+}
+
+public enum SimpleFINClient {
+    private static let userAgent = "fintrack-ios/1.0"
+
+    private static let keychainService = "com.limiz6383.fintrack.simplefin"
+    private static let keychainAccount = "access_url"
+
+    // MARK: - Keychain credential storage
+
+    public static func saveAccessURL(_ url: String) {
+        deleteAccessURL()
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount,
+            kSecValueData as String: Data(url.utf8),
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        ]
+        SecItemAdd(query as CFDictionary, nil)
+    }
+
+    public static func loadAccessURL() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess, let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    public static func deleteAccessURL() {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount
+        ]
+        SecItemDelete(query as CFDictionary)
+    }
+
+    // MARK: - Claim a one-time setup token
+
+    public static func claim(setupToken: String) async throws -> String {
+        let trimmed = setupToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let decodedData = Data(base64Encoded: trimmed, options: .ignoreUnknownCharacters),
+              let decodedString = String(data: decodedData, encoding: .utf8),
+              decodedString.hasPrefix("https://") else {
+            throw SimpleFINError.invalidToken
+        }
+
+        guard let url = URL(string: decodedString) else { throw SimpleFINError.invalidToken }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 30
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw SimpleFINError.networkError("Could not reach SimpleFIN.")
+        }
+        guard (200...299).contains(http.statusCode) else {
+            if [403, 404].contains(http.statusCode) {
+                throw SimpleFINError.networkError("SimpleFIN refused the token (HTTP \(http.statusCode)). A setup token works once: if it was used before, create a new one on SimpleFIN Bridge.")
+            }
+            throw SimpleFINError.networkError("SimpleFIN claim failed (HTTP \(http.statusCode)).")
+        }
+        let accessURL = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard accessURL.hasPrefix("https://") else {
+            throw SimpleFINError.networkError("SimpleFIN returned an invalid access URL.")
+        }
+        saveAccessURL(accessURL)
+        return accessURL
+    }
+
+    // MARK: - Sync result types
+
+    public struct SyncAccountResult: Sendable {
+        public let label: String
+        public let matchedAccountName: String?
+        public let added: Int
+        public let skipped: Int
+    }
+
+    public struct SyncSummary: Sendable {
+        public let totalAdded: Int
+        public let totalSkipped: Int
+        public let accounts: [SyncAccountResult]
+    }
+
+    // MARK: - Payload models
+
+    struct SFTransaction: Decodable {
+        let id: String?
+        let posted: TimeInterval?
+        let amount: Double?
+        let description: String?
+        let payee: String?
+        let pending: Bool?
+    }
+
+    struct SFHolding: Decodable {
+        let symbol: String?
+        let description: String?
+        let shares: Double?
+        let market_value: Double?
+        let cost_basis: Double?
+        let purchase_price: Double?
+        let currency: String?
+    }
+
+    struct SFAccount: Decodable {
+        let name: String?
+        let org: SFOrg?
+        let balance: Double?
+        let balanceDate: TimeInterval?
+        let transactions: [SFTransaction]?
+        let holdings: [SFHolding]?
+
+        enum CodingKeys: String, CodingKey {
+            case name, org, balance, transactions, holdings
+            case balanceDate = "balance-date"
+        }
+    }
+
+    struct SFOrg: Decodable {
+        let name: String?
+    }
+
+    struct SFPayload: Decodable {
+        let accounts: [SFAccount]?
+    }
+
+    // MARK: - Fetch
+
+    public static func fetchAccounts(accessURL: String, days: Int = 30) async throws -> SFPayload {
+        guard let parsed = URLComponents(string: accessURL) else {
+            throw SimpleFINError.networkError("Invalid SimpleFIN access URL.")
+        }
+        guard let baseURL = parsed.url else {
+            throw SimpleFINError.networkError("Invalid SimpleFIN access URL.")
+        }
+
+        var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
+        components.user = nil
+        components.password = nil
+        components.queryItems = [
+            URLQueryItem(name: "start-date", value: String(Int64(Date().timeIntervalSince1970) - Int64(days) * 86400))
+        ]
+        guard let finalURL = components.url else {
+            throw SimpleFINError.networkError("Could not build SimpleFIN request URL.")
+        }
+
+        var request = URLRequest(url: finalURL)
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 60
+
+        if let user = parsed.user {
+            let creds = "\(user):\(parsed.password ?? "")"
+            let basic = Data(creds.utf8).base64EncodedString()
+            request.setValue("Basic \(basic)", forHTTPHeaderField: "Authorization")
+        }
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw SimpleFINError.networkError("Could not reach SimpleFIN.")
+        }
+        guard (200...299).contains(http.statusCode) else {
+            throw SimpleFINError.networkError("SimpleFIN sync failed (HTTP \(http.statusCode)).")
+        }
+        return try JSONDecoder().decode(SFPayload.self, from: data)
+    }
+
+    // MARK: - Sync into ledger
+
+    public static func sync(db: FintrackDatabase, accessURL: String, days: Int = 30) async throws -> SyncSummary {
+        let payload = try await fetchAccounts(accessURL: accessURL, days: days)
+        try Categorizer.seedDefaultRules(db)
+        let rules = try Categorizer.loadRules(db)
+        let existingAccounts = try db.listAccounts()
+
+        var results: [SyncAccountResult] = []
+
+        for sf in payload.accounts ?? [] {
+            let orgName = sf.org?.name ?? "?"
+            let acctName = sf.name ?? "?"
+            let label = "\(orgName) / \(acctName)"
+
+            guard let matched = matchAccount(sf: sf, existing: existingAccounts) else {
+                results.append(SyncAccountResult(label: label, matchedAccountName: nil, added: 0, skipped: 0))
+                continue
+            }
+
+            let kind = matched.kind
+            let accountId = try db.getOrCreateAccount(name: matched.name, kind: kind)
+
+            let rows: [ParsedTx] = (sf.transactions ?? []).compactMap { t in
+                guard let posted = t.posted, posted > 0, !(t.pending ?? false) else { return nil }
+                let amountCents = Int64(((t.amount ?? 0) * 100).rounded())
+                let desc = collapseSpaces(t.description ?? t.payee ?? "")
+                let fitid = t.id.map { "sf:\($0)" }
+                return ParsedTx(
+                    date: isoDate(timeIntervalSince1970: posted),
+                    amountCents: amountCents,
+                    description: desc,
+                    fitid: fitid
+                )
+            }
+
+            let keys = Importers.dedupeKeys(account: matched.name, rows: rows)
+            var added = 0
+            for (row, key) in zip(rows, keys) {
+                let merchant = Categorizer.normalizeMerchant(row.description)
+                let (cat, src) = Categorizer.categorize(
+                    description: row.description,
+                    bankCategory: nil,
+                    rules: rules,
+                    amountCents: row.amountCents
+                )
+                try db.run("""
+                    INSERT OR IGNORE INTO transactions
+                        (account_id, date, amount_cents, description, merchant, category, category_source, dedupe_key)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, params: [
+                    accountId, row.date, row.amountCents, row.description,
+                    merchant, cat, src, key
+                ])
+                added += db.changes > 0 ? 1 : 0
+            }
+
+            if let balance = sf.balance {
+                let balDate = isoDate(timeIntervalSince1970: sf.balanceDate ?? Date().timeIntervalSince1970)
+                var cents = Int64((balance * 100).rounded())
+                if kind == .credit, cents > 0 { cents = -cents }
+                try db.run("""
+                    INSERT OR REPLACE INTO balances(account_id, date, balance_cents)
+                    VALUES (?, ?, ?)
+                """, params: [accountId, balDate, cents])
+            }
+
+            if let holdings = sf.holdings, !holdings.isEmpty {
+                saveSimpleFINHoldings(holdings, accountName: matched.name)
+            }
+
+            results.append(SyncAccountResult(label: label, matchedAccountName: matched.name, added: added, skipped: rows.count - added))
+        }
+
+        _ = try Categorizer.linkTransfers(db)
+
+        let totalAdded = results.reduce(0) { $0 + $1.added }
+        let totalSkipped = results.reduce(0) { $0 + $1.skipped }
+        return SyncSummary(totalAdded: totalAdded, totalSkipped: totalSkipped, accounts: results)
+    }
+
+    // MARK: - SimpleFIN holdings persistence
+
+    private static func saveSimpleFINHoldings(_ holdings: [SFHolding], accountName: String) {
+        let cleaned = refileAccountName(accountName)
+        var outHoldings: [[String: Any]] = []
+        for h in holdings {
+            outHoldings.append([
+                "symbol": h.symbol ?? "",
+                "description": h.description ?? "",
+                "shares": h.shares ?? NSNull(),
+                "market_value": h.market_value ?? NSNull(),
+                "cost_basis": h.cost_basis ?? NSNull(),
+                "purchase_price": h.purchase_price ?? NSNull(),
+                "currency": h.currency ?? NSNull()
+            ])
+        }
+        let json: [String: Any] = [
+            "account": cleaned,
+            "saved": FintrackDatabase.todayISO(),
+            "holdings": outHoldings
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: json) else { return }
+        let positionsDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Fintrack/positions", isDirectory: true)
+        try? FileManager.default.createDirectory(at: positionsDir, withIntermediateDirectories: true)
+        let file = positionsDir.appendingPathComponent("simplefin-\(cleaned).json")
+        try? data.write(to: file)
+    }
+
+    // MARK: - Account matching
+
+    private static let orgAliases: [String: String] = [
+        "american express": "amex", "bank of america": "bofa", "charles schwab": "schwab",
+        "fidelity": "fidelity", "chase": "chase", "bilt": "bilt", "venmo": "venmo"
+    ]
+
+    private static func sfLabel(_ sf: SFAccount) -> String {
+        let org = (sf.org?.name ?? "").lowercased()
+        let name = (sf.name ?? "").lowercased()
+        return "\(org) \(name)".trimmingCharacters(in: .whitespaces)
+    }
+
+    public static func matchAccount(sf: SFAccount, existing: [Account]) -> Account? {
+        let label = sfLabel(sf)
+        let org = (sf.org?.name ?? "").lowercased()
+        let digits = trailingDigits(sf.name ?? "")
+
+        // 1) Explicit simplefin mapping on account institution field
+        for acct in existing {
+            if let spec = acct.institution, spec.lowercased().hasPrefix("simplefin") {
+                let needles = spec.lowercased()
+                    .replacingOccurrences(of: "simplefin:", with: "")
+                    .split(separator: ",")
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                if !needles.isEmpty, needles.allSatisfy({ label.contains($0) }) {
+                    return acct
+                }
+            }
+        }
+
+        // 2) Fuzzy match: org word + last digits
+        let orgWord = org.split(separator: " ").first.map(String.init) ?? ""
+        for acct in existing {
+            guard acct.kind != .brokerage && acct.kind != .retirement else { continue }
+            let n = acct.name.lowercased()
+            if !orgWord.isEmpty, n.contains(orgWord) {
+                if let digits, !digits.isEmpty, n.contains(digits) {
+                    return acct
+                }
+                if digits == nil {
+                    return acct
+                }
+            }
+        }
+
+        // 3) Alias fallback
+        if let alias = orgAliases.first(where: { org.contains($0.key) })?.value {
+            for acct in existing {
+                if acct.name.lowercased().hasPrefix(alias) { return acct }
+            }
+        }
+
+        return nil
+    }
+
+    public static func guessKind(_ sf: SFAccount) -> AccountKind {
+        let label = sfLabel(sf)
+        if label.contains("401") || label.contains("403") || label.contains(" ira") || label.contains("roth") || label.contains("retirement") {
+            return .retirement
+        }
+        if label.contains("savings") || label.contains("high yield") || label.contains("money market") {
+            return .savings
+        }
+        if label.contains("credit") || label.contains("sapphire") || label.contains("freedom") || label.contains("platinum") || label.contains("visa") || label.contains("mastercard") || label.contains(" card") {
+            return .credit
+        }
+        if label.contains("brokerage") || label.contains("individual") || label.contains("investment") || label.contains("espp") {
+            return .brokerage
+        }
+        return .checking
+    }
+
+    private static func trailingDigits(_ s: String) -> String? {
+        let pattern = #"(\d{3,5})$"#
+        guard let range = s.range(of: pattern, options: .regularExpression) else { return nil }
+        return String(s[range])
+    }
+
+    private static func collapseSpaces(_ s: String) -> String {
+        s.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    private static func isoDate(timeIntervalSince1970 ts: TimeInterval) -> String {
+        let df = DateFormatter()
+        df.dateFormat = "yyyy-MM-dd"
+        df.timeZone = TimeZone(secondsFromGMT: 0)
+        df.locale = Locale(identifier: "en_US_POSIX")
+        return df.string(from: Date(timeIntervalSince1970: ts))
+    }
+
+    private static func refileAccountName(_ name: String) -> String {
+        name.replacingOccurrences(of: #"[^A-Za-z0-9_.-]"#, with: "_", options: .regularExpression)
+    }
+}

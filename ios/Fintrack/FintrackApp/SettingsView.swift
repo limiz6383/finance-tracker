@@ -53,6 +53,76 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    if store.simpleFINConnected {
+                        HStack {
+                            Label("SimpleFIN Connected", systemImage: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                            Spacer()
+                            Button("Disconnect", role: .destructive) {
+                                store.disconnectSimpleFIN()
+                            }
+                            .controlSize(.small)
+                        }
+                        if let lastSync = store.lastSimpleFINSyncDate {
+                            Text("Last synced \(lastSync.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Button {
+                            Task { await store.syncSimpleFIN() }
+                        } label: {
+                            HStack {
+                                Label("Sync Now", systemImage: "arrow.clockwise")
+                                if store.isSyncing { ProgressView().controlSize(.mini) }
+                            }
+                        }
+                        .disabled(store.isSyncing)
+                    } else {
+                        SimpleFINConnectView()
+                            .environment(store)
+                    }
+                } header: {
+                    Text("Bank Sync — SimpleFIN")
+                } footer: {
+                    Text("Connect your banks on [SimpleFIN Bridge](https://beta-bridge.simplefin.org), paste the setup token here. Read-only. Transactions, balances, and holdings sync automatically once a day when connected.")
+                }
+
+                Section {
+                    if store.snapTradeConnected {
+                        HStack {
+                            Label("SnapTrade Connected", systemImage: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                            Spacer()
+                            Button("Disconnect", role: .destructive) {
+                                store.disconnectSnapTrade()
+                            }
+                            .controlSize(.small)
+                        }
+                        if let lastSync = store.lastSnapTradeSyncDate {
+                            Text("Last synced \(lastSync.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Button {
+                            Task { await store.syncSnapTrade() }
+                        } label: {
+                            HStack {
+                                Label("Sync Now", systemImage: "arrow.clockwise")
+                                if store.isSyncing { ProgressView().controlSize(.mini) }
+                            }
+                        }
+                        .disabled(store.isSyncing)
+                    } else {
+                        SnapTradeConnectView()
+                            .environment(store)
+                    }
+                } header: {
+                    Text("Broker Holdings — SnapTrade")
+                } footer: {
+                    Text("Connect Fidelity (or other brokers) in your [SnapTrade Personal dashboard](https://snaptrade.com), then enter your Personal client ID and consumer key. Read-only, never trades. Holdings sync automatically once a day.")
+                }
+
+                Section {
                     SecureField(
                         store.hasAPIKey ? "Saved in Keychain (enter new to replace)" : "sk-ant-...",
                         text: $apiKeyInput
@@ -265,6 +335,92 @@ struct NotesEditorSheet: View {
                 .onAppear {
                     text = store.userNotes
                 }
+        }
+    }
+}
+
+// MARK: - SimpleFIN Connect Form
+
+private struct SimpleFINConnectView: View {
+    @Environment(AppStore.self) private var store
+    @State private var tokenInput = ""
+    @State private var isConnecting = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Paste your setup token from SimpleFIN Bridge")
+                .font(.subheadline.weight(.medium))
+            SecureField("Setup token (base64)", text: $tokenInput)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button {
+                guard !tokenInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                isConnecting = true
+                Task {
+                    await store.connectSimpleFIN(setupToken: tokenInput)
+                    isConnecting = false
+                    tokenInput = ""
+                }
+            } label: {
+                HStack {
+                    if isConnecting {
+                        ProgressView()
+                            .controlSize(.mini)
+                    }
+                    Text(isConnecting ? "Connecting..." : "Connect SimpleFIN")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(tokenInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isConnecting)
+        }
+    }
+}
+
+// MARK: - SnapTrade Connect Form
+
+private struct SnapTradeConnectView: View {
+    @Environment(AppStore.self) private var store
+    @State private var clientIdInput = ""
+    @State private var consumerKeyInput = ""
+    @State private var isConnecting = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Enter your SnapTrade Personal keys")
+                .font(.subheadline.weight(.medium))
+            TextField("Client ID", text: $clientIdInput)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            SecureField("Consumer Key", text: $consumerKeyInput)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button {
+                guard !clientIdInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      !consumerKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                isConnecting = true
+                Task {
+                    await store.connectSnapTrade(clientId: clientIdInput, consumerKey: consumerKeyInput)
+                    isConnecting = false
+                    clientIdInput = ""
+                    consumerKeyInput = ""
+                }
+            } label: {
+                HStack {
+                    if isConnecting {
+                        ProgressView()
+                            .controlSize(.mini)
+                    }
+                    Text(isConnecting ? "Validating..." : "Connect SnapTrade")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(
+                clientIdInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                consumerKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                isConnecting
+            )
         }
     }
 }

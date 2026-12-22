@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showSettings = false
 
     var body: some View {
@@ -59,6 +60,14 @@ struct ContentView: View {
                         }
                     }
             }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                store.performDailyRefreshIfNeeded()
+            }
+        }
+        .onAppear {
+            store.performDailyRefreshIfNeeded()
         }
     }
 }

@@ -126,6 +126,11 @@ public final class FintrackDatabase {
         }
     }
 
+    /// Number of rows modified by the most recently executed INSERT/UPDATE/DELETE statement.
+    public var changes: Int32 {
+        sqlite3_changes(db)
+    }
+
     public func execute(_ sql: String) throws {
         var errMsg: UnsafeMutablePointer<CChar>?
         if sqlite3_exec(db, sql, nil, nil, &errMsg) != SQLITE_OK {

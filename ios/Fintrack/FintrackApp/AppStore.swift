@@ -61,8 +61,18 @@ public final class AppStore {
     public var statusBanner: String?
     public var errorMessage: String?
 
+    // Sync integration state
+    public var simpleFINConnected: Bool = false
+    public var snapTradeConnected: Bool = false
+    public var isSyncing: Bool = false
+    public var lastSimpleFINSyncDate: Date?
+    public var lastSnapTradeSyncDate: Date?
+
     private var db: FintrackDatabase?
     private var stepStatuses: [String: NextStep.Status] = [:]
+
+    private static let lastSimpleFINSyncKey = "fintrack.lastSimpleFINSync"
+    private static let lastSnapTradeSyncKey = "fintrack.lastSnapTradeSync"
 
     public init() {
         let savedDemo = UserDefaults.standard.object(forKey: "fintrack.useDemoData") as? Bool
@@ -70,6 +80,10 @@ public final class AppStore {
         self.requireFaceID = UserDefaults.standard.bool(forKey: "fintrack.requireFaceID")
         self.isUnlocked = !self.requireFaceID
         self.hasAPIKey = (KeychainHelper.loadAPIKey()?.isEmpty == false)
+        self.simpleFINConnected = SimpleFINClient.loadAccessURL() != nil
+        self.snapTradeConnected = SnapTradeClient.loadCredentials()?.isValid == true
+        self.lastSimpleFINSyncDate = UserDefaults.standard.object(forKey: Self.lastSimpleFINSyncKey) as? Date
+        self.lastSnapTradeSyncDate = UserDefaults.standard.object(forKey: Self.lastSnapTradeSyncKey) as? Date
         loadStepStatuses()
         loadNotes()
         loadPortfolioConfig()
@@ -379,6 +393,125 @@ public final class AppStore {
             chatMessages.append(ChatMessage(role: .assistant, text: reply))
         } catch {
             chatMessages.append(ChatMessage(role: .assistant, text: "Error: \(error.localizedDescription)"))
+        }
+    }
+
+    // MARK: - SimpleFIN Integration
+
+    public func connectSimpleFIN(setupToken: String) async {
+        do {
+            let accessURL = try await SimpleFINClient.claim(setupToken: setupToken)
+            simpleFINConnected = true
+            statusBanner = "SimpleFIN connected. Syncing now..."
+            await syncSimpleFIN(accessURL: accessURL)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    public func syncSimpleFIN(accessURL: String? = nil) async {
+        guard let db else { return }
+        guard let url = accessURL ?? SimpleFINClient.loadAccessURL() else {
+            errorMessage = SimpleFINError.missingAccessURL.localizedDescription
+            return
+        }
+        isSyncing = true
+        defer { isSyncing = false }
+        do {
+            let summary = try await SimpleFINClient.sync(db: db, accessURL: url, days: 30)
+            lastSimpleFINSyncDate = Date()
+            UserDefaults.standard.set(lastSimpleFINSyncDate, forKey: Self.lastSimpleFINSyncKey)
+            refreshAll()
+            let note: String
+            if summary.totalAdded > 0 {
+                note = "SimpleFIN sync: \(summary.totalAdded) new transactions."
+            } else {
+                note = "SimpleFIN sync: no new transactions."
+            }
+            statusBanner = note
+        } catch {
+            errorMessage = "SimpleFIN sync failed: \(error.localizedDescription)"
+        }
+    }
+
+    public func disconnectSimpleFIN() {
+        SimpleFINClient.deleteAccessURL()
+        simpleFINConnected = false
+        statusBanner = "SimpleFIN disconnected."
+    }
+
+    // MARK: - SnapTrade Integration
+
+    public func connectSnapTrade(clientId: String, consumerKey: String) async {
+        let creds = SnapTradeClient.Credentials(
+            clientId: clientId.trimmingCharacters(in: .whitespacesAndNewlines),
+            consumerKey: consumerKey.trimmingCharacters(in: .whitespacesAndNewlines),
+            userId: nil,
+            userSecret: nil
+        )
+        guard creds.isValid else {
+            errorMessage = "Enter both the client ID and consumer key."
+            return
+        }
+        do {
+            try await SnapTradeClient.validateAndSave(creds: creds)
+            snapTradeConnected = true
+            statusBanner = "SnapTrade connected. Syncing holdings..."
+            await syncSnapTrade()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    public func syncSnapTrade() async {
+        guard let db else { return }
+        guard let creds = SnapTradeClient.loadCredentials() else {
+            errorMessage = SnapTradeError.notConfigured.localizedDescription
+            return
+        }
+        isSyncing = true
+        defer { isSyncing = false }
+        do {
+            let results = try await SnapTradeClient.sync(db: db, creds: creds)
+            lastSnapTradeSyncDate = Date()
+            UserDefaults.standard.set(lastSnapTradeSyncDate, forKey: Self.lastSnapTradeSyncKey)
+            refreshAll()
+            let total = results.reduce(0) { $0 + $1.count }
+            statusBanner = "SnapTrade sync: \(total) holdings across \(results.count) account\(results.count == 1 ? "" : "s")."
+        } catch {
+            errorMessage = "SnapTrade sync failed: \(error.localizedDescription)"
+        }
+    }
+
+    public func disconnectSnapTrade() {
+        SnapTradeClient.deleteCredentials()
+        snapTradeConnected = false
+        statusBanner = "SnapTrade disconnected."
+    }
+
+    // MARK: - Daily Auto-Refresh
+
+    /// Checks whether a daily refresh is needed (24+ hours since last sync) and runs it.
+    /// Call when the app becomes active or reaches foreground.
+    public func performDailyRefreshIfNeeded() {
+        guard !useDemoData else { return } // don't auto-refresh demo data
+        guard simpleFINConnected || snapTradeConnected else { return }
+
+        let now = Date()
+        let dayAgo = now.addingTimeInterval(-86400)
+
+        let needsSimpleFIN = simpleFINConnected && (lastSimpleFINSyncDate == nil || lastSimpleFINSyncDate! < dayAgo)
+        let needsSnapTrade = snapTradeConnected && (lastSnapTradeSyncDate == nil || lastSnapTradeSyncDate! < dayAgo)
+
+        guard needsSimpleFIN || needsSnapTrade else { return }
+
+        Task {
+            if needsSimpleFIN {
+                await syncSimpleFIN()
+            }
+            if needsSnapTrade {
+                await syncSnapTrade()
+            }
         }
     }
 
