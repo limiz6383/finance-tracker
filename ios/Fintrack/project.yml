@@ -18,10 +18,9 @@ targets:
     sources:
       - path: FintrackCore
       - path: FintrackApp
-    info:
-      path: FintrackApp/Info.plist
     settings:
       base:
+        INFOPLIST_FILE: FintrackApp/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.limiz6383.fintrack
         PRODUCT_NAME: fintrack
         MARKETING_VERSION: "1.0.0"
@@ -44,3 +43,15 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.limiz6383.fintrackTests
         GENERATE_INFOPLIST_FILE: "YES"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/fintrack.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/fintrack"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+schemes:
+  Fintrack:
+    build:
+      targets:
+        Fintrack: all
+        FintrackTests: [test]
+    test:
+      targets:
+        - FintrackTests
