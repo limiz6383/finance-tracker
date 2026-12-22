@@ -154,7 +154,7 @@ struct CoachOnboardingView: View {
                                         )
                                         if !plan.plannedExpenses.isEmpty {
                                             Label(
-                                                "\(plan.plannedExpenses.count) upcoming planned expense\(plan.plannedExpenses.count == 1 ? "" : "s") reserved",
+                                                "\(plan.plannedExpenses.count) upcoming planned expense\(plan.plannedExpenses.count == 1 ? "" : "s") tracked — cash is reserved for those due within 12 months",
                                                 systemImage: "calendar"
                                             )
                                         }
