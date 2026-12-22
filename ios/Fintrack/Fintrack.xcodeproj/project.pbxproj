@@ -8,11 +8,13 @@
 
 /* Begin PBXBuildFile section */
 		0A93AE79CAB843971E625BAB /* Importers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2807587BB80FAD6A102609EE /* Importers.swift */; };
+		10725F84C7939DC4659BBB36 /* SnapTradeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A9584DE530589AA0CCAF1F /* SnapTradeClient.swift */; };
 		1AD175755065CFAA19161255 /* FintrackCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F24ACF9788F90BE3FF4B86A /* FintrackCoreTests.swift */; };
 		1DAFA2E5C8A59B142D9820B4 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C7DA2C2C8B67B3E0D7F4A54 /* Models.swift */; };
 		21D6F4F52D7AD70FD234DADD /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B3538986BA481606D5F0EDA /* ContentView.swift */; };
 		22B1F4B5A743B736AE8E16D4 /* PortfolioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28818775214B3F28BABFE1DC /* PortfolioEngine.swift */; };
 		388BC80041323054867F5890 /* Categorizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E4D76F6662B19EDDD248938 /* Categorizer.swift */; };
+		4626C1240D3698FA4942A169 /* SimpleFINClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A3FBE0A53C77BA24B3F5EDA /* SimpleFINClient.swift */; };
 		695EB40389823A32A88CAEAE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6103C9E4CD738744D540D4C9 /* SettingsView.swift */; };
 		7182CD758FCC811EC63A21D5 /* InvestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 684317321735D1803124D695 /* InvestView.swift */; };
 		750AA586418774AA6EC47298 /* AskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F46774E2A19857002B5562C8 /* AskView.swift */; };
@@ -50,10 +52,12 @@
 		5C7DA2C2C8B67B3E0D7F4A54 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		6103C9E4CD738744D540D4C9 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		684317321735D1803124D695 /* InvestView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvestView.swift; sourceTree = "<group>"; };
+		6A3FBE0A53C77BA24B3F5EDA /* SimpleFINClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimpleFINClient.swift; sourceTree = "<group>"; };
 		91692884CA1A8B7BC008BFF9 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
 		92938ED991927E210BD25063 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		9E4D76F6662B19EDDD248938 /* Categorizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Categorizer.swift; sourceTree = "<group>"; };
 		9F24ACF9788F90BE3FF4B86A /* FintrackCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FintrackCoreTests.swift; sourceTree = "<group>"; };
+		A1A9584DE530589AA0CCAF1F /* SnapTradeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapTradeClient.swift; sourceTree = "<group>"; };
 		BE17AF7C94E3E5CA3D39C314 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		CBDFF6696275CAF1BF407FE1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		CDB6BBBB19C8B943A1326496 /* AnthropicClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnthropicClient.swift; sourceTree = "<group>"; };
@@ -83,6 +87,8 @@
 				2807587BB80FAD6A102609EE /* Importers.swift */,
 				5C7DA2C2C8B67B3E0D7F4A54 /* Models.swift */,
 				28818775214B3F28BABFE1DC /* PortfolioEngine.swift */,
+				6A3FBE0A53C77BA24B3F5EDA /* SimpleFINClient.swift */,
+				A1A9584DE530589AA0CCAF1F /* SnapTradeClient.swift */,
 			);
 			path = FintrackCore;
 			sourceTree = "<group>";
@@ -230,6 +236,8 @@
 				1DAFA2E5C8A59B142D9820B4 /* Models.swift in Sources */,
 				22B1F4B5A743B736AE8E16D4 /* PortfolioEngine.swift in Sources */,
 				695EB40389823A32A88CAEAE /* SettingsView.swift in Sources */,
+				4626C1240D3698FA4942A169 /* SimpleFINClient.swift in Sources */,
+				10725F84C7939DC4659BBB36 /* SnapTradeClient.swift in Sources */,
 				F8C2196DBA8D759B3BD124F4 /* SpendView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

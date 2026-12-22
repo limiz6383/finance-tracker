@@ -40,9 +40,17 @@ public enum Importers {
         outFormatter.timeZone = TimeZone(secondsFromGMT: 0)
         outFormatter.dateFormat = "yyyy-MM-dd"
 
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+
         for fmt in dateFormats {
             inFormatter.dateFormat = fmt
             if let date = inFormatter.date(from: s) {
+                // Foundation's DateFormatter matches 2-digit years against "yyyy" as
+                // years 0000-0099 even with isLenient = false; skip so "yy" formats handle them.
+                if fmt.contains("yyyy") && calendar.component(.year, from: date) < 1000 {
+                    continue
+                }
                 return outFormatter.string(from: date)
             }
         }

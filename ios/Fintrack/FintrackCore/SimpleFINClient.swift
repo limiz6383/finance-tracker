@@ -112,32 +112,32 @@ public enum SimpleFINClient {
 
     // MARK: - Payload models
 
-    struct SFTransaction: Decodable {
-        let id: String?
-        let posted: TimeInterval?
-        let amount: Double?
-        let description: String?
-        let payee: String?
-        let pending: Bool?
+    public struct SFTransaction: Decodable {
+        public let id: String?
+        public let posted: TimeInterval?
+        public let amount: Double?
+        public let description: String?
+        public let payee: String?
+        public let pending: Bool?
     }
 
-    struct SFHolding: Decodable {
-        let symbol: String?
-        let description: String?
-        let shares: Double?
-        let market_value: Double?
-        let cost_basis: Double?
-        let purchase_price: Double?
-        let currency: String?
+    public struct SFHolding: Decodable {
+        public let symbol: String?
+        public let description: String?
+        public let shares: Double?
+        public let market_value: Double?
+        public let cost_basis: Double?
+        public let purchase_price: Double?
+        public let currency: String?
     }
 
-    struct SFAccount: Decodable {
-        let name: String?
-        let org: SFOrg?
-        let balance: Double?
-        let balanceDate: TimeInterval?
-        let transactions: [SFTransaction]?
-        let holdings: [SFHolding]?
+    public struct SFAccount: Decodable {
+        public let name: String?
+        public let org: SFOrg?
+        public let balance: Double?
+        public let balanceDate: TimeInterval?
+        public let transactions: [SFTransaction]?
+        public let holdings: [SFHolding]?
 
         enum CodingKeys: String, CodingKey {
             case name, org, balance, transactions, holdings
@@ -145,12 +145,12 @@ public enum SimpleFINClient {
         }
     }
 
-    struct SFOrg: Decodable {
-        let name: String?
+    public struct SFOrg: Decodable {
+        public let name: String?
     }
 
-    struct SFPayload: Decodable {
-        let accounts: [SFAccount]?
+    public struct SFPayload: Decodable {
+        public let accounts: [SFAccount]?
     }
 
     // MARK: - Fetch
