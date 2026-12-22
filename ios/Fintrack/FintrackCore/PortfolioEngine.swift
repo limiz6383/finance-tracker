@@ -180,9 +180,15 @@ public enum PortfolioEngine {
             // Buys are funded with new cash, which grows the portfolio total: closing the gap
             // exactly takes gap / (1 - targetShare), not the naive pre-deposit gap.
             let targetShare = d.targetPct / 100.0
-            let needCents = targetShare < 1.0
-                ? Int64((Double(d.rebalanceCents) / (1.0 - targetShare)).rounded())
-                : d.rebalanceCents
+            // Degenerate targets near 100% amplify the gap enormously; clamp before the
+            // Int64 conversion or an extreme config crashes the app on every launch.
+            let needCents: Int64
+            if targetShare < 1.0 {
+                let raw = (Double(d.rebalanceCents) / (1.0 - targetShare)).rounded()
+                needCents = raw > 9.0e17 ? Int64(9.0e17) : Int64(max(raw, 0))
+            } else {
+                needCents = d.rebalanceCents
+            }
             let buyCents: Int64
             if remainingCash > 0 {
                 buyCents = min(needCents, remainingCash)
