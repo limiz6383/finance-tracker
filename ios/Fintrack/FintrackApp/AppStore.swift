@@ -39,6 +39,13 @@ public final class AppStore {
     public var anomalies: [CategoryAnomaly] = []
     public var recurring: [RecurringCharge] = []
     public var uncategorizedMerchants: [MerchantSpend] = []
+    public var customCategories: [String] = []
+
+    /// Built-in categories plus user-created ones, for category pickers.
+    public var pickerCategories: [String] {
+        let base = Set(Categorizer.categories)
+        return Categorizer.categories + customCategories.filter { !base.contains($0) }.sorted()
+    }
     public var insights: [Insight] = []
 
     // Portfolio & Advisor state
@@ -173,6 +180,7 @@ public final class AppStore {
             netWorthHistory = try db.netWorthHistory()
             recurring = try AnalysisEngine.recurringCharges(db)
             uncategorizedMerchants = try AnalysisEngine.needsCategory(db)
+            customCategories = (try? db.listCustomCategories()) ?? []
             refreshMonthDetails()
         } catch {
             errorMessage = error.localizedDescription
@@ -236,6 +244,35 @@ public final class AppStore {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    public func addCategory(_ rawName: String) {
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let db else { return }
+        guard !pickerCategories.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) else {
+            statusBanner = "\(name) already exists."
+            return
+        }
+        do {
+            try db.addCustomCategory(name)
+            loadCustomCategories()
+            statusBanner = "Added category \(name)."
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Create a category and immediately assign this merchant to it.
+    public func addCategory(_ rawName: String, assigning merchant: String) {
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        addCategory(name)
+        recategorizeMerchant(merchant, to: name)
+    }
+
+    public func loadCustomCategories() {
+        guard let db else { return }
+        customCategories = (try? db.listCustomCategories()) ?? []
     }
 
     // MARK: - Imports & Balances

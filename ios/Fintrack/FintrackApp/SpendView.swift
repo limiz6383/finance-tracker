@@ -4,6 +4,8 @@ import SwiftUI
 struct SpendView: View {
     @Environment(AppStore.self) private var store
     @Binding var showSettings: Bool
+    @State private var newCategoryMerchant: String? = nil
+    @State private var newCategoryName: String = ""
 
     var body: some View {
         @Bindable var bindableStore = store
@@ -81,10 +83,15 @@ struct SpendView: View {
                                 }
                                 Spacer()
                                 Menu("Assign") {
-                                    ForEach(Categorizer.categories, id: \.self) { cat in
+                                    ForEach(store.pickerCategories, id: \.self) { cat in
                                         Button(cat) {
                                             store.recategorizeMerchant(m.merchant, to: cat)
                                         }
+                                    }
+                                    Divider()
+                                    Button("New Category…") {
+                                        newCategoryName = ""
+                                        newCategoryMerchant = m.merchant
                                     }
                                 }
                                 .buttonStyle(.bordered)
@@ -159,6 +166,21 @@ struct SpendView: View {
                 }
             }
             .navigationTitle("Spend")
+            .alert("New Category", isPresented: Binding(
+                get: { newCategoryMerchant != nil },
+                set: { if !$0 { newCategoryMerchant = nil } }
+            )) {
+                TextField("Category name", text: $newCategoryName)
+                Button("Add") {
+                    if let merchant = newCategoryMerchant {
+                        store.addCategory(newCategoryName, assigning: merchant)
+                    }
+                    newCategoryMerchant = nil
+                }
+                Button("Cancel", role: .cancel) { newCategoryMerchant = nil }
+            } message: {
+                Text("Create a category and assign this merchant to it.")
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: {
@@ -212,7 +234,7 @@ struct CategoryTransactionsView: View {
                     Text(MoneyFormatter.format(tx.amountCents))
                         .font(.subheadline.weight(.semibold))
                     Menu("Change") {
-                        ForEach(Categorizer.categories, id: \.self) { cat in
+                        ForEach(store.pickerCategories, id: \.self) { cat in
                             Button(cat) {
                                 store.recategorizeMerchant(tx.merchant, to: cat)
                             }

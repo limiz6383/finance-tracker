@@ -21,6 +21,13 @@ public enum Categorizer {
         "Transfer", "Income", "Interest", "Tax refund"
     ]
 
+    /// Built-in categories plus any the user created in the UI.
+    public static func allCategories(db: FintrackDatabase) -> [String] {
+        let custom = (try? db.listCustomCategories()) ?? []
+        let base = Set(categories)
+        return categories + custom.filter { !base.contains($0) }.sorted()
+    }
+
     public static let defaultRules: [(pattern: String, category: String, priority: Int)] = [
         // Transfers
         ("PAYMENT THANK YOU", transfer, 10),

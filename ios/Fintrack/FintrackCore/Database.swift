@@ -84,6 +84,10 @@ public final class FintrackDatabase {
         UNIQUE(pattern, category)
     );
 
+    CREATE TABLE IF NOT EXISTS custom_categories (
+        name TEXT PRIMARY KEY
+    );
+
     CREATE TABLE IF NOT EXISTS merchant_categories (
         merchant TEXT PRIMARY KEY,
         category TEXT NOT NULL,
@@ -478,6 +482,16 @@ public final class FintrackDatabase {
                 )
             }
         }
+    }
+
+    public func listCustomCategories() throws -> [String] {
+        try query("SELECT name FROM custom_categories ORDER BY name") { stmt in
+            String(cString: sqlite3_column_text(stmt, 0))
+        }
+    }
+
+    public func addCustomCategory(_ name: String) throws {
+        _ = try run("INSERT OR IGNORE INTO custom_categories (name) VALUES (?)", params: [name])
     }
 
     public static func todayISO() -> String {
