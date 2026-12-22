@@ -1,0 +1,46 @@
+name: Fintrack
+options:
+  bundleIdPrefix: com.limiz6383
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+
+targets:
+  Fintrack:
+    type: application
+    platform: iOS
+    sources:
+      - path: FintrackCore
+      - path: FintrackApp
+    info:
+      path: FintrackApp/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.limiz6383.fintrack
+        PRODUCT_NAME: fintrack
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: "NO"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: "YES"
+        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait"
+
+  FintrackTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: FintrackTests
+    dependencies:
+      - target: Fintrack
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.limiz6383.fintrackTests
+        GENERATE_INFOPLIST_FILE: "YES"
