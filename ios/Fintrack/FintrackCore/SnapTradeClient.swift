@@ -84,10 +84,8 @@ public enum SnapTradeClient {
     // MARK: - Signing
 
     public static func sign(consumerKey: String, path: String, query: String, body: [String: Any]?) -> String {
-        var payload: [String: Any] = ["path": path, "query": query]
-        if let body {
-            payload["content"] = body
-        }
+        // SnapTrade's documented canonical form always carries content — null for bodyless requests.
+        let payload: [String: Any] = ["content": body ?? NSNull(), "path": path, "query": query]
         guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys, .withoutEscapingSlashes]) else {
             return ""
         }
@@ -173,23 +171,38 @@ public enum SnapTradeClient {
         let meta: [String: String]?
     }
 
+    /// SnapTrade sends currency either as a plain string ("USD") or an object ({"code": "USD"}).
+    private struct FlexibleCurrency: Decodable {
+        let code: String?
+
+        init(from decoder: Decoder) throws {
+            if let single = try? decoder.singleValueContainer() {
+                if let str = try? single.decode(String.self) {
+                    code = str
+                    return
+                }
+                if let obj = try? single.decode([String: String].self) {
+                    code = obj["code"]
+                    return
+                }
+            }
+            code = nil
+        }
+    }
+
     private struct PositionItem: Decodable {
         let units: Double?
         let price: Double?
         let average_purchase_price: Double?
         let instrument: Instrument?
-        let currency: Currency?
+        let currency: FlexibleCurrency?
 
         struct Instrument: Decodable {
             let raw_symbol: String?
             let symbol: String?
             let description: String?
             let kind: String?
-            let currency: Currency?
-        }
-
-        struct Currency: Decodable {
-            let code: String?
+            let currency: FlexibleCurrency?
         }
     }
 
@@ -215,16 +228,17 @@ public enum SnapTradeClient {
         for acct in accounts {
             guard let accountId = acct.id else { continue }
 
-            // Positions
+            // Positions. A failure here must propagate: treating it as an empty list would make
+            // sync erase this account's saved holdings (matches desktop behavior).
             request = try makeRequest(creds: creds, method: "GET", path: "/accounts/\(accountId)/positions/all")
             (data, response) = try await URLSession.shared.data(for: request)
-            let positions: [PositionItem]
-            if let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) {
-                let resp = try? JSONDecoder().decode(PositionsResponse.self, from: data)
-                positions = resp?.results ?? []
-            } else {
-                positions = []
+            guard let posHTTP = response as? HTTPURLResponse, (200...299).contains(posHTTP.statusCode) else {
+                throw SnapTradeError.networkError("SnapTrade positions failed for \(accountLabel(acct)) (HTTP \(String(describing: (response as? HTTPURLResponse)?.statusCode))). Saved holdings were kept.")
             }
+            guard let positionsResp = try? JSONDecoder().decode(PositionsResponse.self, from: data) else {
+                throw SnapTradeError.networkError("Could not decode SnapTrade positions for \(accountLabel(acct)). Saved holdings were kept.")
+            }
+            let positions = positionsResp.results ?? []
 
             var holdings: [Holding] = []
             for p in positions {
