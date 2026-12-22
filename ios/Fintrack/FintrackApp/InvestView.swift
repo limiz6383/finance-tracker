@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 struct InvestView: View {
@@ -30,6 +31,65 @@ struct InvestView: View {
                         }
                     }
                     .padding(.vertical, 4)
+                }
+
+                // Investments over time
+                if store.netWorthHistory.count >= 2 {
+                    Section {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text("Investments Over Time")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                if let first = store.netWorthHistory.first,
+                                   let last = store.netWorthHistory.last {
+                                    let delta = last.investmentsCents - first.investmentsCents
+                                    Text(MoneyFormatter.format(delta, showSign: true))
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background((delta >= 0 ? Color.green : Color.red).opacity(0.15), in: Capsule())
+                                        .foregroundStyle(delta >= 0 ? .green : .red)
+                                }
+                            }
+
+                            Chart(store.netWorthHistory) { point in
+                                AreaMark(
+                                    x: .value("Date", point.date),
+                                    y: .value("Investments", Double(point.investmentsCents) / 100.0)
+                                )
+                                .foregroundStyle(.linearGradient(
+                                    colors: [Color.green.opacity(0.25), Color.green.opacity(0.02)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ))
+                                .interpolationMethod(.catmullRom)
+
+                                LineMark(
+                                    x: .value("Date", point.date),
+                                    y: .value("Investments", Double(point.investmentsCents) / 100.0)
+                                )
+                                .foregroundStyle(Color.green)
+                                .lineStyle(StrokeStyle(lineWidth: 2.5))
+                                .interpolationMethod(.catmullRom)
+                            }
+                            .chartXAxis(.hidden)
+                            .chartYAxis {
+                                AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+                                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3]))
+                                    AxisValueLabel {
+                                        if let v = value.as(Double.self) {
+                                            Text(MoneyFormatter.formatCompact(Int64(v * 100)))
+                                                .font(.caption2)
+                                        }
+                                    }
+                                }
+                            }
+                            .frame(height: 150)
+                        }
+                        .padding(.vertical, 4)
+                    }
                 }
 
                 // Next steps
@@ -187,7 +247,10 @@ struct InvestView: View {
                                         .font(.subheadline.weight(.semibold))
                                     if let pct = h.gainLossPct {
                                         Text(String(format: "%+.1f%%", pct * 100))
-                                            .font(.caption.weight(.medium))
+                                            .font(.caption.weight(.semibold))
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background((pct >= 0 ? Color.green : Color.red).opacity(0.15), in: Capsule())
                                             .foregroundStyle(pct >= 0 ? .green : .red)
                                     }
                                 }
