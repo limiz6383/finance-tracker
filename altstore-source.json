@@ -12,10 +12,10 @@
       "versions": [
         {
           "version": "1.0.0",
-          "buildVersion": "11",
-          "date": "2026-12-22T18:00:08Z",
+          "buildVersion": "12",
+          "date": "2026-12-22T18:01:07Z",
           "downloadURL": "https://github.com/limiz6383/finance-tracker/releases/download/ios-latest/Fintrack.ipa",
-          "size": 923646,
+          "size": 923892,
           "minOSVersion": "17.0"
         }
       ]
