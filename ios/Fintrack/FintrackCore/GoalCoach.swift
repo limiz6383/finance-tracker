@@ -600,9 +600,12 @@ public enum GoalCoachEngine {
     }
 
     public static func parseRules(from text: String) -> [String] {
-        let lower = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = text.lowercased()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: ".!,"))
         // Only an actual refusal counts as declining — "no takeout on weekdays" is a rule, not a refusal.
-        let refusals = ["no", "none", "n/a", "nope", "no rules", "no rule", "nothing", "skip", "skip for now"]
+        let refusals = ["no", "none", "n/a", "nope", "nah", "no thanks", "no thank you", "not really",
+                        "no rules", "no rule", "nothing", "nothing really", "skip", "skip for now"]
         if lower.isEmpty || refusals.contains(lower) || lower.hasPrefix("skip") {
             return []
         }
