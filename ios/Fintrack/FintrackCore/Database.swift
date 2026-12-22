@@ -414,7 +414,6 @@ public final class FintrackDatabase {
     }
 
     public func recordSnapshot(_ summary: NetWorthSummary, date: String? = nil) throws {
-        guard !summary.accounts.isEmpty || summary.investmentsCents != 0 else { return }
         try run(
             "INSERT OR REPLACE INTO snapshots(date, cash_cents, investments_cents, debt_cents) VALUES (?, ?, ?, ?)",
             params: [date ?? Self.todayISO(), summary.cashCents, summary.investmentsCents, summary.debtCents]
