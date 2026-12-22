@@ -1,0 +1,38 @@
+name: Build iOS IPA
+
+on:
+  push:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-ipa.yml'
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild -project ios/Fintrack/Fintrack.xcodeproj \
+            -scheme Fintrack \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -r "build/Build/Products/Release-iphoneos/fintrack.app" Payload/
+          zip -qr Fintrack.ipa Payload
+          ls -lh Fintrack.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fintrack-ipa
+          path: Fintrack.ipa
+          retention-days: 30
