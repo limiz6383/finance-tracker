@@ -23,13 +23,9 @@ public enum PortfolioEngine {
             .sorted { $0.cents > $1.cents }
 
         // Target drift
-        let targetTotal = config.targets.values.reduce(0, +)
-        let targetHoldingsTotal: Int64 = config.targets.keys.reduce(0) { $0 + (bySymbol[$1.uppercased()] ?? 0) }
-        // When none of the target symbols are held yet, the drift base is the whole portfolio:
-        // percentages stay meaningful and starter purchases get real dollar amounts.
-        let driftBase = targetTotal > 0
-            ? (targetHoldingsTotal > 0 ? targetHoldingsTotal : max(totalCents, 1))
-            : max(totalCents, 1)
+        // Targets are shares of the whole portfolio. Measuring drift only against already-targeted
+        // holdings makes the first purchase jump to 100% and trigger bogus trim advice.
+        let driftBase = max(totalCents, 1)
 
         var drifts: [TargetDrift] = []
         var outside: [String] = []
@@ -172,17 +168,24 @@ public enum PortfolioEngine {
         // Underweight target positions -> buy with new cash. The same cash can't be spent twice:
         // allocate it across recommendations in priority order, then fall back to this month's budget.
         var remainingCash = investableCash
+        var remainingBudget = monthlyInvestBudget
         for d in portfolio.targetDrift where d.outsideBand && d.rebalanceCents > 5_000 {
+            let id = "rebalance-\(d.symbol)"
+            // A step the user already dismissed or completed must not consume the cash that
+            // funds the remaining purchases.
+            let isOpen = (savedStatuses[id] ?? .open) == .open
             let buyCents: Int64
             if remainingCash > 0 {
                 buyCents = min(d.rebalanceCents, remainingCash)
-                remainingCash -= buyCents
-            } else if monthlyInvestBudget > 0 {
-                buyCents = min(d.rebalanceCents, monthlyInvestBudget)
+                if isOpen { remainingCash -= buyCents }
+            } else if remainingBudget > 0 {
+                buyCents = min(d.rebalanceCents, remainingBudget)
+                if isOpen { remainingBudget -= buyCents }
+            } else if !isOpen {
+                buyCents = d.rebalanceCents  // display-only: not consuming anything anyway
             } else {
-                continue  // no investable cash and no investing budget: nothing to buy with
+                continue  // no investable cash and no investing budget left: nothing to buy with
             }
-            let id = "rebalance-\(d.symbol)"
             let surplusHint: String
             if investableCash > 0 {
                 let plannedSuffix = plannedCents > 0 ? " and \(MoneyFormatter.format(plannedCents)) in planned expenses" : ""
