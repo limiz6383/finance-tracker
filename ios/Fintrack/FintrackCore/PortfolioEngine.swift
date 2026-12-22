@@ -25,7 +25,11 @@ public enum PortfolioEngine {
         // Target drift
         let targetTotal = config.targets.values.reduce(0, +)
         let targetHoldingsTotal: Int64 = config.targets.keys.reduce(0) { $0 + (bySymbol[$1.uppercased()] ?? 0) }
-        let driftBase = targetTotal > 0 ? max(targetHoldingsTotal, 1) : max(totalCents, 1)
+        // When none of the target symbols are held yet, the drift base is the whole portfolio:
+        // percentages stay meaningful and starter purchases get real dollar amounts.
+        let driftBase = targetTotal > 0
+            ? (targetHoldingsTotal > 0 ? targetHoldingsTotal : max(totalCents, 1))
+            : max(totalCents, 1)
 
         var drifts: [TargetDrift] = []
         var outside: [String] = []
@@ -165,9 +169,19 @@ public enum PortfolioEngine {
         let investableCash = max(Int64(0), netWorth.cashCents - reserveCents)
         let monthlyInvestBudget = max(Int64(0), Int64((avgNet * max(0, min(1, config.investShareOfSurplus))).rounded()))
 
-        // Underweight target positions -> buy with new cash
+        // Underweight target positions -> buy with new cash. The same cash can't be spent twice:
+        // allocate it across recommendations in priority order, then fall back to this month's budget.
+        var remainingCash = investableCash
         for d in portfolio.targetDrift where d.outsideBand && d.rebalanceCents > 5_000 {
-            let buyCents = investableCash > 0 ? min(d.rebalanceCents, investableCash) : d.rebalanceCents
+            let buyCents: Int64
+            if remainingCash > 0 {
+                buyCents = min(d.rebalanceCents, remainingCash)
+                remainingCash -= buyCents
+            } else if monthlyInvestBudget > 0 {
+                buyCents = min(d.rebalanceCents, monthlyInvestBudget)
+            } else {
+                continue  // no investable cash and no investing budget: nothing to buy with
+            }
             let id = "rebalance-\(d.symbol)"
             let surplusHint: String
             if investableCash > 0 {
