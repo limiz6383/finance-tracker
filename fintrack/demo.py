@@ -40,7 +40,7 @@ SAMPLE_ADVICE = {
          "timing": "This month, as one purchase", "confidence": "high",
          "thesis": "SCHE is 15 points under its target, and new cash closes the gap without selling anything.",
          "reasoning": ["SCHE is 0.0% vs a 15% target; $690.00 to buy to get back (portfolio drift).",
-                       "$5,812.20 of cash is above your emergency fund and planned expenses."],
+                       "{investable} of cash is above your emergency fund and planned expenses."],
          "risks": ["Emerging markets can lag for years. This keeps the mix you chose; it is not a call on returns."],
          "sources": [], "policy_note": ""},
         {"priority": 2, "action": "watch", "symbol": "ACME", "sleeve": "employer",
@@ -73,6 +73,7 @@ SAMPLE_ADVICE = {
 def _sample_advice(conn, dest: Path, config: dict) -> None:
     from . import advisor, market
     from . import portfolio as pf
+    from . import analysis as an
     rules = advisor.settings(config)
     held = [p["symbol"] for p in pf.analyze(pf.load_holdings(config, dest / "positions"), config)["positions"]]
     employer = [str(g["symbol"]).upper() for g in config.get("equity_comp") or [] if g.get("employer", True)]
@@ -80,8 +81,14 @@ def _sample_advice(conn, dest: Path, config: dict) -> None:
     snap = market.snapshot(held + [s for s in employer if s not in held],
                            [s for s in dict.fromkeys(watch) if s not in held], cache_dir=dest / "market")
     facts = advisor.build_facts(conn, config, dest / "positions", market_snapshot=snap)
+    # Fill in the computed investable cash so the sample always passes the same number checker
+    # a real run goes through, no matter how the demo data changes.
+    sample = json.loads(json.dumps(SAMPLE_ADVICE))
+    investable = an.fmt_money(facts["cash"]["investable_cash_cents"])
+    for s in sample["suggestions"]:
+        s["reasoning"] = [r.replace("{investable}", investable) for r in s.get("reasoning", [])]
     advisor.save({"generated_at": date.today().isoformat() + "T09:00:00", "web": False, "facts": facts,
-                  "advice": advisor.validate(SAMPLE_ADVICE, facts)}, dest / "reports")
+                  "advice": advisor.validate(sample, facts)}, dest / "reports")
 
 
 def _demo_prices(cache: Path) -> None:

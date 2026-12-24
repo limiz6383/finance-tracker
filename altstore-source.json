@@ -1,0 +1,24 @@
+{
+  "name": "fintrack",
+  "identifier": "com.limiz6383.fintrack",
+  "apps": [
+    {
+      "name": "fintrack",
+      "bundleIdentifier": "com.limiz6383.fintrack",
+      "developerName": "limiz6383",
+      "localizedDescription": "Local-first personal finance tracker: spending, budgets, investments, AI coach. 100% on-device.",
+      "iconURL": "https://github.com/limiz6383.png",
+      "tintColor": "34C759",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "12",
+          "date": "2026-12-22T18:01:07Z",
+          "downloadURL": "https://github.com/limiz6383/finance-tracker/releases/download/ios-latest/Fintrack.ipa",
+          "size": 923892,
+          "minOSVersion": "17.0"
+        }
+      ]
+    }
+  ]
+}

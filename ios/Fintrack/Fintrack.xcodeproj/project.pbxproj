@@ -1,0 +1,506 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0A93AE79CAB843971E625BAB /* Importers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2807587BB80FAD6A102609EE /* Importers.swift */; };
+		10725F84C7939DC4659BBB36 /* SnapTradeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A9584DE530589AA0CCAF1F /* SnapTradeClient.swift */; };
+		1AD175755065CFAA19161255 /* FintrackCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F24ACF9788F90BE3FF4B86A /* FintrackCoreTests.swift */; };
+		1DAFA2E5C8A59B142D9820B4 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C7DA2C2C8B67B3E0D7F4A54 /* Models.swift */; };
+		21D6F4F52D7AD70FD234DADD /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B3538986BA481606D5F0EDA /* ContentView.swift */; };
+		22B1F4B5A743B736AE8E16D4 /* PortfolioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28818775214B3F28BABFE1DC /* PortfolioEngine.swift */; };
+		31A4C8D19E2B4F60A1C3E501 /* GoalCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31A4C8D19E2B4F60A1C3E502 /* GoalCoach.swift */; };
+		31A4C8D19E2B4F60A1C3E503 /* GoalsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31A4C8D19E2B4F60A1C3E504 /* GoalsSettingsView.swift */; };
+		31A4C8D19E2B4F60A1C3E505 /* CoachOnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31A4C8D19E2B4F60A1C3E506 /* CoachOnboardingView.swift */; };
+		388BC80041323054867F5890 /* Categorizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E4D76F6662B19EDDD248938 /* Categorizer.swift */; };
+		4626C1240D3698FA4942A169 /* SimpleFINClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A3FBE0A53C77BA24B3F5EDA /* SimpleFINClient.swift */; };
+		695EB40389823A32A88CAEAE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6103C9E4CD738744D540D4C9 /* SettingsView.swift */; };
+		7182CD758FCC811EC63A21D5 /* InvestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 684317321735D1803124D695 /* InvestView.swift */; };
+		750AA586418774AA6EC47298 /* AskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F46774E2A19857002B5562C8 /* AskView.swift */; };
+		923AC688C519E4E2FC0107A6 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE17AF7C94E3E5CA3D39C314 /* HomeView.swift */; };
+		98698C2CE8D2AEB2D6AF415D /* FintrackApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 275F6316AEA2D19F8905E546 /* FintrackApp.swift */; };
+		9D48A4915210BBAA377CA27E /* DemoSeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 051CEAE653EE1F476C93BA77 /* DemoSeeder.swift */; };
+		B3D3F40866D1DF0D7BAB496A /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = F403BBD5C0DC51E32B0DE4C1 /* Database.swift */; };
+		B9A7B605BC53ADFEC28C9254 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CBDFF6696275CAF1BF407FE1 /* Assets.xcassets */; };
+		C6E018F1CAC88782F0B4A9E8 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91692884CA1A8B7BC008BFF9 /* AppStore.swift */; };
+		DCD27DE9BCEA842F245472B4 /* AnthropicClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDB6BBBB19C8B943A1326496 /* AnthropicClient.swift */; };
+		E2E506CB9539701439560FFF /* AnalysisEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 131BE4FD10565EC3C21D8296 /* AnalysisEngine.swift */; };
+		F8C2196DBA8D759B3BD124F4 /* SpendView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 077BA6522B9C506FAC6561FC /* SpendView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4097A1EF3390BAD4D9663CA6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8BFAD62F4572EE6EB52D6D4E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DB038704DE89636641C2F67F;
+			remoteInfo = Fintrack;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		03E6B7C5D0FDDA556CFA4FD7 /* FintrackTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FintrackTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		051CEAE653EE1F476C93BA77 /* DemoSeeder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoSeeder.swift; sourceTree = "<group>"; };
+		077BA6522B9C506FAC6561FC /* SpendView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpendView.swift; sourceTree = "<group>"; };
+		126125E4BAA906840E272B33 /* Fintrack.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Fintrack.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		131BE4FD10565EC3C21D8296 /* AnalysisEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisEngine.swift; sourceTree = "<group>"; };
+		275F6316AEA2D19F8905E546 /* FintrackApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FintrackApp.swift; sourceTree = "<group>"; };
+		2807587BB80FAD6A102609EE /* Importers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Importers.swift; sourceTree = "<group>"; };
+		28818775214B3F28BABFE1DC /* PortfolioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioEngine.swift; sourceTree = "<group>"; };
+		31A4C8D19E2B4F60A1C3E502 /* GoalCoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalCoach.swift; sourceTree = "<group>"; };
+		31A4C8D19E2B4F60A1C3E504 /* GoalsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsSettingsView.swift; sourceTree = "<group>"; };
+		31A4C8D19E2B4F60A1C3E506 /* CoachOnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachOnboardingView.swift; sourceTree = "<group>"; };
+		3B3538986BA481606D5F0EDA /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		5C7DA2C2C8B67B3E0D7F4A54 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		6103C9E4CD738744D540D4C9 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		684317321735D1803124D695 /* InvestView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvestView.swift; sourceTree = "<group>"; };
+		6A3FBE0A53C77BA24B3F5EDA /* SimpleFINClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimpleFINClient.swift; sourceTree = "<group>"; };
+		91692884CA1A8B7BC008BFF9 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
+		92938ED991927E210BD25063 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		9E4D76F6662B19EDDD248938 /* Categorizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Categorizer.swift; sourceTree = "<group>"; };
+		9F24ACF9788F90BE3FF4B86A /* FintrackCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FintrackCoreTests.swift; sourceTree = "<group>"; };
+		A1A9584DE530589AA0CCAF1F /* SnapTradeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapTradeClient.swift; sourceTree = "<group>"; };
+		BE17AF7C94E3E5CA3D39C314 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		CBDFF6696275CAF1BF407FE1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		CDB6BBBB19C8B943A1326496 /* AnthropicClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnthropicClient.swift; sourceTree = "<group>"; };
+		F403BBD5C0DC51E32B0DE4C1 /* Database.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Database.swift; sourceTree = "<group>"; };
+		F46774E2A19857002B5562C8 /* AskView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		3CB32A040C5F2CBEAEAD06E3 = {
+			isa = PBXGroup;
+			children = (
+				8B1E9F0053E9B5F00DE5DEE2 /* FintrackApp */,
+				69D0201D730E9518ADDD75C4 /* FintrackCore */,
+				B99E64662DE46CF40A1FCCDC /* FintrackTests */,
+				A06304A19B895232F9F90B76 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		69D0201D730E9518ADDD75C4 /* FintrackCore */ = {
+			isa = PBXGroup;
+			children = (
+				131BE4FD10565EC3C21D8296 /* AnalysisEngine.swift */,
+				CDB6BBBB19C8B943A1326496 /* AnthropicClient.swift */,
+				9E4D76F6662B19EDDD248938 /* Categorizer.swift */,
+				F403BBD5C0DC51E32B0DE4C1 /* Database.swift */,
+				051CEAE653EE1F476C93BA77 /* DemoSeeder.swift */,
+				31A4C8D19E2B4F60A1C3E502 /* GoalCoach.swift */,
+				2807587BB80FAD6A102609EE /* Importers.swift */,
+				5C7DA2C2C8B67B3E0D7F4A54 /* Models.swift */,
+				28818775214B3F28BABFE1DC /* PortfolioEngine.swift */,
+				6A3FBE0A53C77BA24B3F5EDA /* SimpleFINClient.swift */,
+				A1A9584DE530589AA0CCAF1F /* SnapTradeClient.swift */,
+			);
+			path = FintrackCore;
+			sourceTree = "<group>";
+		};
+		8B1E9F0053E9B5F00DE5DEE2 /* FintrackApp */ = {
+			isa = PBXGroup;
+			children = (
+				91692884CA1A8B7BC008BFF9 /* AppStore.swift */,
+				F46774E2A19857002B5562C8 /* AskView.swift */,
+				CBDFF6696275CAF1BF407FE1 /* Assets.xcassets */,
+				31A4C8D19E2B4F60A1C3E506 /* CoachOnboardingView.swift */,
+				3B3538986BA481606D5F0EDA /* ContentView.swift */,
+				275F6316AEA2D19F8905E546 /* FintrackApp.swift */,
+				31A4C8D19E2B4F60A1C3E504 /* GoalsSettingsView.swift */,
+				BE17AF7C94E3E5CA3D39C314 /* HomeView.swift */,
+				92938ED991927E210BD25063 /* Info.plist */,
+				684317321735D1803124D695 /* InvestView.swift */,
+				6103C9E4CD738744D540D4C9 /* SettingsView.swift */,
+				077BA6522B9C506FAC6561FC /* SpendView.swift */,
+			);
+			path = FintrackApp;
+			sourceTree = "<group>";
+		};
+		A06304A19B895232F9F90B76 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				126125E4BAA906840E272B33 /* Fintrack.app */,
+				03E6B7C5D0FDDA556CFA4FD7 /* FintrackTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B99E64662DE46CF40A1FCCDC /* FintrackTests */ = {
+			isa = PBXGroup;
+			children = (
+				9F24ACF9788F90BE3FF4B86A /* FintrackCoreTests.swift */,
+			);
+			path = FintrackTests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		88AFFCACA6DC78EB0C1E527B /* FintrackTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CB1EF0C557EC715EDF9C1641 /* Build configuration list for PBXNativeTarget "FintrackTests" */;
+			buildPhases = (
+				5A1A5011D04A4F3D1C03335C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DF6220D0D0926DC661AB89D7 /* PBXTargetDependency */,
+			);
+			name = FintrackTests;
+			packageProductDependencies = (
+			);
+			productName = FintrackTests;
+			productReference = 03E6B7C5D0FDDA556CFA4FD7 /* FintrackTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		DB038704DE89636641C2F67F /* Fintrack */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2355C4DAB82293D82A987A45 /* Build configuration list for PBXNativeTarget "Fintrack" */;
+			buildPhases = (
+				74BA66642E3E573EEA82D932 /* Sources */,
+				DC897EDCBD80E37E994036C8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Fintrack;
+			packageProductDependencies = (
+			);
+			productName = Fintrack;
+			productReference = 126125E4BAA906840E272B33 /* Fintrack.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		8BFAD62F4572EE6EB52D6D4E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 6319557DA234106C421F9016 /* Build configuration list for PBXProject "Fintrack" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 3CB32A040C5F2CBEAEAD06E3;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A06304A19B895232F9F90B76 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				DB038704DE89636641C2F67F /* Fintrack */,
+				88AFFCACA6DC78EB0C1E527B /* FintrackTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		DC897EDCBD80E37E994036C8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B9A7B605BC53ADFEC28C9254 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5A1A5011D04A4F3D1C03335C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1AD175755065CFAA19161255 /* FintrackCoreTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		74BA66642E3E573EEA82D932 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E2E506CB9539701439560FFF /* AnalysisEngine.swift in Sources */,
+				DCD27DE9BCEA842F245472B4 /* AnthropicClient.swift in Sources */,
+				C6E018F1CAC88782F0B4A9E8 /* AppStore.swift in Sources */,
+				750AA586418774AA6EC47298 /* AskView.swift in Sources */,
+				388BC80041323054867F5890 /* Categorizer.swift in Sources */,
+				31A4C8D19E2B4F60A1C3E505 /* CoachOnboardingView.swift in Sources */,
+				21D6F4F52D7AD70FD234DADD /* ContentView.swift in Sources */,
+				B3D3F40866D1DF0D7BAB496A /* Database.swift in Sources */,
+				9D48A4915210BBAA377CA27E /* DemoSeeder.swift in Sources */,
+				98698C2CE8D2AEB2D6AF415D /* FintrackApp.swift in Sources */,
+				31A4C8D19E2B4F60A1C3E501 /* GoalCoach.swift in Sources */,
+				31A4C8D19E2B4F60A1C3E503 /* GoalsSettingsView.swift in Sources */,
+				923AC688C519E4E2FC0107A6 /* HomeView.swift in Sources */,
+				0A93AE79CAB843971E625BAB /* Importers.swift in Sources */,
+				7182CD758FCC811EC63A21D5 /* InvestView.swift in Sources */,
+				1DAFA2E5C8A59B142D9820B4 /* Models.swift in Sources */,
+				22B1F4B5A743B736AE8E16D4 /* PortfolioEngine.swift in Sources */,
+				695EB40389823A32A88CAEAE /* SettingsView.swift in Sources */,
+				4626C1240D3698FA4942A169 /* SimpleFINClient.swift in Sources */,
+				10725F84C7939DC4659BBB36 /* SnapTradeClient.swift in Sources */,
+				F8C2196DBA8D759B3BD124F4 /* SpendView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		DF6220D0D0926DC661AB89D7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DB038704DE89636641C2F67F /* Fintrack */;
+			targetProxy = 4097A1EF3390BAD4D9663CA6 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1DE267AAF26F0AAE678D4223 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		4BFC806D2482B7222BED3A5B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7272A9474AF4135EB7141D2D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = FintrackApp/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.limiz6383.fintrack;
+				PRODUCT_NAME = fintrack;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		747D79CCB53C753389D24351 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = FintrackApp/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.limiz6383.fintrack;
+				PRODUCT_NAME = fintrack;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CA72FA5A85433787DDD91C75 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.limiz6383.fintrackTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/fintrack.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/fintrack";
+			};
+			name = Debug;
+		};
+		D8C748A277D3AE688CA33C6C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.limiz6383.fintrackTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/fintrack.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/fintrack";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2355C4DAB82293D82A987A45 /* Build configuration list for PBXNativeTarget "Fintrack" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				747D79CCB53C753389D24351 /* Debug */,
+				7272A9474AF4135EB7141D2D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		6319557DA234106C421F9016 /* Build configuration list for PBXProject "Fintrack" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4BFC806D2482B7222BED3A5B /* Debug */,
+				1DE267AAF26F0AAE678D4223 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CB1EF0C557EC715EDF9C1641 /* Build configuration list for PBXNativeTarget "FintrackTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CA72FA5A85433787DDD91C75 /* Debug */,
+				D8C748A277D3AE688CA33C6C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 8BFAD62F4572EE6EB52D6D4E /* Project object */;
+}
